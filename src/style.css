@@ -183,3 +183,66 @@
 .confetti-burst i:nth-child(3n + 1){background:#9b783d;transform:rotate(35deg)}
 @keyframes confettiFall{0%{opacity:0;transform:translateY(-10px) rotate(0)}12%{opacity:1}100%{opacity:0;transform:translateY(480px) rotate(650deg)}}
 @media(max-width:560px){.countdown-panel{padding:16px 10px}.countdown-grid{gap:3px}.countdown-grid b{font-size:27px}.final-winners{grid-template-columns:1fr}.grand-finale>h2{font-size:31px}}
+
+
+/* BOLETA MOBILE FIRST + FOTOS DE RECUERDOS */
+.memory-upload-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:28px 0}
+.memory-upload-card{display:flex;flex-direction:column;align-items:center;padding:22px 16px;border:1px solid rgba(216,182,106,.25);border-radius:15px;background:linear-gradient(145deg,rgba(216,182,106,.08),rgba(255,255,255,.02));text-align:center}
+.memory-upload-icon{display:grid;place-items:center;width:44px;height:44px;border:1px solid rgba(216,182,106,.3);border-radius:50%;color:#e5ca88;font-size:22px}
+.memory-upload-card h3{margin:13px 0 7px;color:#f5ead7;font:500 19px 'Playfair Display',serif}
+.memory-upload-card p{min-height:55px;margin:0 0 16px;color:#b8ad9a;font-size:11px;line-height:1.6}
+.memory-file-picker{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:46px;width:100%;padding:10px 12px;border:1px solid rgba(216,182,106,.45);border-radius:9px;background:rgba(216,182,106,.1);color:#f0d38e;font-size:12px;font-weight:700;cursor:pointer;overflow:hidden}
+.memory-file-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.memory-preview{width:100%;height:145px;margin-top:14px;border-radius:9px;object-fit:cover;border:1px solid rgba(216,182,106,.3)}
+.selfie-preview{object-position:center 30%}
+.nominee-select{grid-column:2;width:100%;min-height:52px;padding:13px 42px 13px 14px;border:1px solid rgba(216,182,106,.4);border-radius:10px;background:#171510;color:#f6f0e5;font-size:15px;outline:none;touch-action:manipulation}
+.nominee-select:focus{border-color:#e5ca88;box-shadow:0 0 0 3px rgba(216,182,106,.1)}
+.selected-nominee{min-height:70px}
+.selected-nominee img{width:54px;height:54px;object-fit:cover;border-radius:50%;border:2px solid #d8b66a}
+.selected-nominee .avatar{display:grid;place-items:center}
+.category-card{scroll-margin-top:15px}
+.ceremony-memory-stage{display:grid;grid-template-columns:minmax(65px,1fr) minmax(0,3.5fr) minmax(65px,1fr);align-items:stretch;gap:10px;margin-top:22px}
+.ceremony-memory-stage .ceremony-video{margin:0;align-self:center}
+.memory-rail{display:flex;flex-direction:column;gap:10px;max-height:100%;overflow:hidden;mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent);animation:memoryDrift 24s linear infinite}
+.memory-rail.reverse{animation-direction:reverse}
+.memory-rail img{width:100%;aspect-ratio:3/4;object-fit:cover;border:1px solid rgba(216,182,106,.45);border-radius:9px;box-shadow:0 5px 18px rgba(0,0,0,.3)}
+@keyframes memoryDrift{from{transform:translateY(0)}to{transform:translateY(-24%)}}
+@media(max-width:650px){
+ .app-shell{padding-left:13px;padding-right:13px}
+ .hero{padding-top:34px}
+ .hero h1{font-size:clamp(39px,12vw,55px)}
+ .intro{font-size:13px;padding:0 5px}
+ .people-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .person{min-height:94px;padding:12px 7px;gap:8px}
+ .avatar{width:42px;height:42px;font-size:12px}
+ .person-name{font-size:12px;line-height:1.25}
+ .person-status{font-size:8px}
+ .voting-section{margin:20px auto 45px}
+ .voting-section .back-link{margin-bottom:22px;min-height:42px}
+ .voting-section h1{font-size:clamp(37px,11vw,48px);margin:13px 0}
+ .voter-pill{font-size:12px;min-height:42px;justify-content:center;margin:18px auto 22px}
+ .category-card{grid-template-columns:30px minmax(0,1fr);gap:9px;padding:15px 12px;margin-bottom:12px;border-radius:13px}
+ .category-number{font-size:19px}
+ .category-info h3{font-size:19px;line-height:1.2}
+ .category-info p{font-size:12px;line-height:1.5}
+ .category-info>span{font-size:8px;letter-spacing:1.2px}
+ .nominee-select{grid-column:1/-1;min-height:54px;font-size:16px;padding:13px}
+ .selected-nominee{grid-column:1/-1;margin-top:2px;padding:10px}
+ .selected-nominee img,.selected-nominee .avatar{width:52px;height:52px}
+ .primary-button{min-height:56px;padding:17px 18px;font-size:15px;border-radius:10px}
+ .privacy-note{font-size:11px;padding:0 7px}
+ .memory-upload-grid{grid-template-columns:1fr;gap:12px;margin:22px 0}
+ .memory-upload-card{padding:19px 16px}
+ .memory-upload-card p{min-height:0;max-width:290px}
+ .memory-preview{height:190px}
+ .ceremony-memory-stage{grid-template-columns:1fr;gap:9px}
+ .ceremony-memory-stage .ceremony-video{grid-row:1}
+ .memory-rail{flex-direction:row;max-height:none;overflow-x:auto;overflow-y:hidden;padding:4px 1px;mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);animation:none}
+ .memory-rail img{width:82px;min-width:82px;height:96px;aspect-ratio:auto}
+ .memory-rail.reverse{animation:none}
+}
+@media(max-width:380px){
+ .category-card{padding:13px 10px}
+ .category-info h3{font-size:17px}
+ .countdown-grid b{font-size:24px}
+}
