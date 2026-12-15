@@ -506,11 +506,14 @@ export default function App() {
       {loading ? <div className="loading">Preparando la gala…</div> : <div className="families">
         {grouped.map(group=><div className="family-card" key={group.key}>
           <div className="family-title"><h3>{group.title}</h3><span>{group.people.filter(p=>p.has_voted).length}/{group.people.length}</span></div>
-          <div className="people-grid">{group.people.map(person=><button key={person.id} className={`person ${person.has_voted?'voted':''}`} disabled={person.has_voted} onClick={()=>startVoting(person)}>
-            <span className="avatar">{person.selfie_photo_url ? <img src={person.selfie_photo_url} alt="" onError={e=>{e.currentTarget.style.display="none"}} /> : person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>
-            <span className="person-name">{person.name}</span>
-            <span className="person-status">{person.has_voted?'✓ YA VOTÓ':'SELECCIONAR'}</span>
-          </button>)}</div>
+          <div className="people-grid">{group.people.map(person=><div className="person-card" key={person.id}>
+            <button className={`person ${person.has_voted?'voted':''}`} disabled={person.has_voted} onClick={()=>startVoting(person)}>
+              <span className="avatar">{person.selfie_photo_url ? <img src={person.selfie_photo_url} alt="" onError={e=>{e.currentTarget.style.display="none"}} /> : person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>
+              <span className="person-name">{person.name}</span>
+              <span className="person-status">{person.has_voted?'✓ YA VOTÓ':'SELECCIONAR'}</span>
+            </button>
+            <label className="public-add-memory">{memoryUploadBusy===person.id?'Subiendo…':'＋ Agregar fotos'}<input type="file" accept="image/png,image/jpeg,image/webp,image/heic" multiple disabled={!!memoryUploadBusy} onChange={e=>{void uploadExtraFamilyPhotos(person,e.target.files);e.currentTarget.value=''}}/></label>
+          </div>)}</div>
         </div>)}
       </div>}
     </section>}
