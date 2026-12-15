@@ -546,3 +546,14 @@
 .public-add-memory{display:flex;justify-content:center;align-items:center;min-height:25px;padding:5px 2px;border:1px dashed rgba(212,175,55,.42);border-radius:6px;color:#d8bd7a;font-size:9px;text-align:center;cursor:pointer;transition:.2s}
 .public-add-memory:hover{background:rgba(212,175,55,.1);border-color:var(--gold);color:#f4d991}
 .public-add-memory input{display:none}
+
+
+.global-winner-note{display:flex;flex-direction:column;gap:5px;padding:14px 16px;margin:14px 0 20px;border:1px solid rgba(212,175,55,.35);border-radius:12px;background:rgba(212,175,55,.07);color:#e9d9ae;font-size:12px;line-height:1.5}
+.global-winner-note b{color:#f1d58b;font-size:13px;letter-spacing:.04em}
+.admin-assigned-winner{display:flex;align-items:center;gap:10px;margin:12px 0 15px;padding:12px;border:1px solid rgba(212,175,55,.45);border-radius:10px;background:rgba(212,175,55,.09);color:#e8c96f}
+.admin-assigned-winner>span{display:flex;flex:1;flex-direction:column;gap:3px}
+.admin-assigned-winner small{font-size:9px;letter-spacing:.12em;color:#d9c58e}
+.admin-assigned-winner b{font-size:14px;color:#fff1c8}
+.admin-assigned-winner strong{font-size:12px;white-space:nowrap;color:#f1d58b}
+.admin-no-winner{padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04);color:#b7a98a;font-size:12px}
+.result-row-winner{padding:7px;border-radius:9px;background:rgba(212,175,55,.07);outline:1px solid rgba(212,175,55,.22)}
