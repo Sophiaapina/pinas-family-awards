@@ -20,7 +20,7 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>([])
   const [selected, setSelected] = useState<Participant | null>(null)
   const [selections, setSelections] = useState<Selection>({})
-  const [page, setPage] = useState<'home'|'memories'|'vote'|'done'|'admin'>(() => new URLSearchParams(window.location.search).get('admin') === '1' ? 'admin' : 'home')
+  const [page, setPage] = useState<'invitation'|'home'|'memories'|'vote'|'done'|'admin'>(() => new URLSearchParams(window.location.search).get('admin') === '1' ? 'admin' : 'invitation')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -44,6 +44,7 @@ export default function App() {
   const [uploadingMemories, setUploadingMemories] = useState(false)
   const [presentationIndex, setPresentationIndex] = useState(-1)
   const [envelopeOpen, setEnvelopeOpen] = useState(false)
+  const [autoPlayCeremony, setAutoPlayCeremony] = useState(false)
   const [countdownNow, setCountdownNow] = useState(Date.now())
   useEffect(() => { const timer = window.setInterval(() => setCountdownNow(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
   const countdownMs = Math.max(0, new Date(2026, 11, 25).getTime() - countdownNow)
@@ -75,14 +76,15 @@ export default function App() {
 
   useEffect(() => { if (isConfigured) loadData(); else setLoading(false) }, [])
   useEffect(() => { if (adminSession) { loadAdminVotes(); loadCeremonySettings() } }, [adminSession])
-  // Protección: nadie puede entrar a la boleta sin completar primero las dos fotos.
   useEffect(() => {
-    if (page === 'vote' && selected && (!selected.selfie_photo_url || !selected.favorite_family_photo_url)) {
-      setSelfiePreview(selected.selfie_photo_url || '')
-      setFamilyPhotoPreviews([])
-      setPage('memories')
-    }
-  }, [page, selected])
+    if (!autoPlayCeremony) return
+    const timer = window.setInterval(() => setPresentationIndex(current => {
+      if (current >= categories.length) { setAutoPlayCeremony(false); return current }
+      setEnvelopeOpen(true)
+      return current + 1
+    }), 5200)
+    return () => window.clearInterval(timer)
+  }, [autoPlayCeremony, categories.length])
 
   const counts = useMemo(() => ({
     voted: participants.filter(p=>p.has_voted).length,
@@ -99,10 +101,8 @@ export default function App() {
   }
 
 
-  async function uploadVotingPhotos() {
+  async function uploadVotingPhotos(returnToHome = false) {
     if (!selected) return
-    if (!selfieFile && !selected.selfie_photo_url) { setMessage('Agrega una foto tuya para que aparezca en la boleta.'); return }
-    if (!familyPhotoFiles.length && !selected.favorite_family_photo_url) { setMessage('Agrega al menos una foto familiar para el recuerdo de la ceremonia.'); return }
     for (const file of [selfieFile, ...familyPhotoFiles]) {
       if (file && (!file.type.startsWith('image/') || file.size > 8 * 1024 * 1024)) { setMessage('Usa imágenes de máximo 8 MB cada una.'); return }
     }
@@ -129,11 +129,16 @@ export default function App() {
       const { error } = await supabase.from('family_memory_photos').insert(newMemoryRows)
       if (error) { setMessage('No se pudieron registrar las fotos. Ejecuta el SQL actualizado de recuerdos. ' + error.message); setUploadingMemories(false); return }
     }
-    const { error } = await supabase.from('participants').update({ selfie_photo_url:selfieUrl, favorite_family_photo_url:familyPath }).eq('id',selected.id)
-    if (error) { setMessage('Las fotos se subieron, pero falta actualizar la base de datos. Ejecuta el SQL de recuerdos. ' + error.message); setUploadingMemories(false); return }
+    if (selfieFile || familyPhotoFiles.length) {
+      const { error } = await supabase.from('participants').update({ selfie_photo_url:selfieUrl, favorite_family_photo_url:familyPath }).eq('id',selected.id)
+      if (error) { setMessage('Las fotos se subieron, pero no se pudo actualizar el participante. ' + error.message); setUploadingMemories(false); return }
+    }
     setParticipants(current=>current.map(p=>p.id===selected.id?{...p,selfie_photo_url:selfieUrl,favorite_family_photo_url:familyPath}:p))
     setSelected(current=>current?{...current,selfie_photo_url:selfieUrl,favorite_family_photo_url:familyPath}:current)
-    setUploadingMemories(false); setPage('vote')
+    setUploadingMemories(false)
+    setSelfieFile(null); setFamilyPhotoFiles([]); setFamilyPhotoPreviews([])
+    if (returnToHome) { setMessage(''); setSelected(null); setPage('home') }
+    else setPage('vote')
   }
 
   async function submitVote() {
@@ -223,6 +228,19 @@ export default function App() {
       <div className="edition">2026 <span>✦</span></div>
     </header>
 
+    {page==='invitation' && <section className="invitation-screen">
+      <div className="invitation-glow"/>
+      <p className="eyebrow">NAVIDAD PIÑA PRESENTA</p><div className="invitation-seal">✦</div>
+      <p className="invitation-kicker">ESTÁS CORDIALMENTE INVITADO/A A</p>
+      <h1>THE PIÑAS<br/><em>FAMILY AWARDS</em></h1><div className="invitation-rule"><span>✦</span></div>
+      <p className="invitation-edition">LA GALA FAMILIAR · 2026</p>
+      <div className="invitation-details"><div><small>FECHA</small><b>25 de diciembre</b></div><div><small>HORA</small><b>3:00 p. m.</b></div><div><small>LUGAR</small><b>Casa Vegas</b></div></div>
+      <p className="invitation-note">Una noche para celebrar nuestras historias, nuestras ocurrencias y a las estrellas de esta familia.</p>
+      <p className="invitation-dress">NAVIDAD PIÑA · EDICIÓN DE GALA</p>
+      <button className="primary-button invitation-cta" onClick={()=>setPage('home')}>Entrar a votar <span>→</span></button>
+      <p className="invitation-foot">UNA FAMILIA · MUCHAS PERSONALIDADES · CERO HUMILDAD</p>
+    </section>}
+
     {page==='home' && <section className="hero">
       <div className="hero-glow"/>
       <p className="eyebrow">UNA FAMILIA · MUCHAS PERSONALIDADES · CERO HUMILDAD</p>
@@ -259,8 +277,9 @@ export default function App() {
         </div>
       </div>
       {message && <div className="notice error"><AlertCircle size={16}/>{message}</div>}
-      <button className="primary-button" disabled={uploadingMemories} onClick={uploadVotingPhotos}>{uploadingMemories?'Guardando tus fotos…':'Continuar a la boleta'} <span>→</span></button>
-      <p className="privacy-note">Las respuestas de tu votación son secretas. Las fotos familiares no se muestran en la boleta.</p>
+      <button className="primary-button" disabled={uploadingMemories} onClick={()=>uploadVotingPhotos(false)}>{uploadingMemories?'Guardando tus fotos…':'Guardar fotos y continuar a votar'} <span>→</span></button>
+      <button className="save-later-button" disabled={uploadingMemories} onClick={()=>uploadVotingPhotos(true)}>Guardar lo que llevo y continuar después</button>
+      <p className="privacy-note">Puedes guardar solo una parte de tus fotos y completar las demás después. Las fotos familiares no se muestran en la boleta.</p>
     </section>}
 
     {page==='vote' && selected && <section className="voting-section">
@@ -288,10 +307,10 @@ export default function App() {
       <p className="privacy-note">Una vez enviado, tu nombre quedará bloqueado y no podrás volver a votar.</p>
     </section>}
 
-    {page==='done' && <section className="done-screen"><div className="done-icon"><PartyPopper size={36}/></div><p className="eyebrow">BOLETA OFICIAL · CONFIRMACIÓN</p><h1>¡Voto<br/><em>registrado!</em></h1><p>Gracias, {selected?.name}. Tus nominaciones quedaron guardadas correctamente.</p><div className="confirmation-ticket"><span>✦ THE PIÑAS FAMILY AWARDS 2026 ✦</span><b>ACCESO A LA GALA</b><small>Tu voto es secreto. Los resultados se revelarán el 25 de diciembre.</small><strong>¡Nos vemos en la alfombra roja!</strong></div><div className="gold-line"/><button className="primary-button" onClick={()=>{setSelected(null);setPage('home')}}>Volver al inicio <span>→</span></button></section>}
+    {page==='done' && <section className="done-screen"><div className="done-icon"><PartyPopper size={36}/></div><p className="eyebrow">BOLETA OFICIAL · CONFIRMACIÓN</p><h1>¡Voto<br/><em>registrado!</em></h1><p>Gracias, {selected?.name}. Tus nominaciones quedaron guardadas correctamente.</p><div className="confirmation-ticket"><span>✦ THE PIÑAS FAMILY AWARDS 2026 ✦</span><b>ACCESO A LA GALA</b><small>Tu voto es secreto. Los resultados se revelarán el 25 de diciembre.</small><strong>¡Nos vemos en la alfombra roja!</strong></div><div className="gold-line"/><button className="primary-button" onClick={()=>{setSelected(null);setPage('invitation')}}>Volver a la invitación <span>→</span></button></section>}
 
     {page==='admin' && <section className="admin-section">
-      <button className="back-link" onClick={()=>setPage('home')}>← Volver al inicio</button>
+      <button className="back-link" onClick={()=>setPage('invitation')}>← Volver a la invitación</button>
       {!adminSession ? <div className="admin-login"><div className="lock-icon"><LockKeyhole/></div><p className="eyebrow">PANEL PRIVADO</p><h1>Enlace de administración no válido</h1><p>Abre tu enlace privado para entrar al panel.</p></div> : <div className="dashboard">
         <div className="dashboard-head"><div><p className="eyebrow">PANEL PRIVADO</p><h1>Centro de administración</h1></div><button className="logout" onClick={adminLogout}><LogOut size={15}/> Salir</button></div>
         <nav className="admin-menu">
@@ -341,13 +360,13 @@ export default function App() {
         {adminTab==='compartir' && <div className="share-panel">
           <div className="lock-icon"><Link2/></div><p className="eyebrow">INVITACIÓN A VOTAR</p><h2>Comparte la boleta familiar</h2>
           <p>Envía este enlace al grupo familiar. Cada persona entra, elige su nombre y registra su voto. No necesitan cuenta de administrador.</p>
-          <div className="share-url">{window.location.origin}{window.location.pathname}</div>
+          <div className="share-url">{window.location.origin}{window.location.pathname}</div><p className="privacy-note">El enlace abre primero la invitación de Navidad Piña y después permite entrar a la boleta.</p>
           <button className="primary-button" onClick={copyVotingLink}><Copy size={16}/> {copied?'¡Enlace copiado!':'Copiar enlace para compartir'}</button>
           <p className="privacy-note">Este enlace abre únicamente la votación. Tu panel se abre desde tu enlace privado de administración.</p>
         </div>}
         {adminTab==='ceremonia' && <div className="share-panel ceremony-panel">
           <div className="lock-icon"><Film/></div><p className="eyebrow">NOCHE DE NAVIDAD · 25 DIC 2026</p><h2>La presentación de los ganadores</h2>
-          <p>Pega aquí el enlace del video que quieres presentar cuando terminen las votaciones. Puedes guardarlo desde ahora y revelarlo el día de Navidad.</p>
+          <p>La ceremonia puede generarse automáticamente con los resultados: cada categoría se revela con animación, retrato del ganador, confeti y un cierre con todos los premios. No necesitas editar ni subir un video.</p>
           <label className="video-url-label">ENLACE DEL VIDEO<input type="url" value={ceremonyUrl} onChange={e=>setCeremonyUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…"/></label>
           <button className="primary-button" disabled={busy||!ceremonyUrl.trim()} onClick={()=>saveCeremonySettings(false)}><Save size={16}/> Guardar video sin revelar</button>
           <div className="ceremony-status"><span>{ceremonyPublished?'VIDEO LISTO PARA PRESENTAR':'VIDEO GUARDADO EN PRIVADO'}</span><p>{ceremonyPublished?'El video está habilitado en el panel para la ceremonia.':'La familia no verá el video desde el enlace de votación.'}</p></div>
@@ -372,7 +391,7 @@ export default function App() {
                 {!envelopeOpen ? <button className="gold-envelope" onClick={()=>setEnvelopeOpen(true)} aria-label="Abrir sobre del premio"><span className="envelope-seal">✦</span><b>ABRIR SOBRE</b><small>THE PIÑAS ACADEMY</small></button> : winner && winner.total > 0 ? <div className="winner-reveal"><span className="winner-category">Y EL PREMIO ES PARA…</span>{winner.person.photo_url ? <img src={winner.person.photo_url} alt={winner.person.name}/> : <span className="winner-placeholder">{winner.person.name.slice(0,1)}</span>}<h2>{winner.person.name}</h2><p>{winner.total} {winner.total===1?'voto':'votos'}</p></div> : <div className="winner-reveal"><h2>Sin votos todavía</h2><p>Esta categoría no recibió nominaciones.</p></div>}
               </div>
             })() : <div className="grand-finale"><div className="confetti-burst">{Array.from({length:42},(_,i)=><i key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i%10)*.12}s`}}/>)}</div><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h2>¡Y estos son<br/><em>nuestros ganadores!</em></h2><div className="final-winners">{categories.map(cat=>{const winner=participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).sort((a,b)=>b.total-a.total)[0];return winner&&winner.total>0?<div className="final-winner" key={cat.id}>{winner.person.photo_url?<img src={winner.person.photo_url} alt=""/>:<span className="final-initial">{winner.person.name.slice(0,1)}</span>}<div><small>{cat.name}</small><b>{winner.person.name}</b></div><strong>{winner.total}</strong></div>:null})}</div><p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div>}
-            <div className="winner-controls"><button className="primary-button" onClick={()=>{if(presentationIndex<0){setPresentationIndex(0);setEnvelopeOpen(false)}else if(presentationIndex<categories.length){if(!envelopeOpen)setEnvelopeOpen(true);else{setPresentationIndex(presentationIndex+1);setEnvelopeOpen(false)}}else{setPresentationIndex(-1);setEnvelopeOpen(false)}}}>{presentationIndex<0?'Comenzar la gala':presentationIndex<categories.length?(envelopeOpen?'Siguiente premio':'Abrir sobre'): 'Repetir la ceremonia'} <span>→</span></button></div>
+            <div className="winner-controls"><button className="primary-button" onClick={()=>{setAutoPlayCeremony(true);setPresentationIndex(0);setEnvelopeOpen(true)}}>{autoPlayCeremony?'Presentación en curso…':presentationIndex<0?'Generar ceremonia automática':'Repetir ceremonia automática'} <span>→</span></button>{autoPlayCeremony&&<button className="save-later-button" onClick={()=>setAutoPlayCeremony(false)}>Pausar presentación</button>}<button className="save-later-button" onClick={()=>{setAutoPlayCeremony(false);setPresentationIndex(-1);setEnvelopeOpen(false)}}>Reiniciar presentación</button></div>
           </div>
         </div>}
         {adminError&&<div className="notice error"><AlertCircle size={16}/>{adminError}</div>}
