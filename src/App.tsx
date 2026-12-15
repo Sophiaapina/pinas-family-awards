@@ -4,7 +4,7 @@ import { isConfigured, supabase } from './supabase'
 
 type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean; photo_url?: string | null; selfie_photo_url?: string | null; favorite_family_photo_url?: string | null }
 type Category = { id: string; name: string; description: string; group_type: 'adult' | 'child' | 'mixed'; sort_order: number }
-type FamilyMemoryPhoto = { id: string; participant_id: string; storage_path: string; name: string; url: string }
+type FamilyMemoryPhoto = { id: string; participant_id: string; storage_path: string; name: string; url: string; mediaType: 'image' | 'video' }
 type Selection = Record<string, string>
 type AdminVote = { category_id: string; candidate_id: string; total: number }
 type AdminTab = 'resumen' | 'resultados' | 'participantes' | 'compartir' | 'ceremonia'
@@ -61,6 +61,9 @@ export default function App() {
   const [albumCopied, setAlbumCopied] = useState(false)
   const [albumMusicOn, setAlbumMusicOn] = useState(false)
   const [albumLightbox, setAlbumLightbox] = useState<FamilyMemoryPhoto | null>(null)
+  const [albumUploaderId, setAlbumUploaderId] = useState('')
+  const [albumUploadBusy, setAlbumUploadBusy] = useState(false)
+  const [albumUploadMessage, setAlbumUploadMessage] = useState('')
   const albumAudioRef = useRef<AudioContext | null>(null)
   const albumMusicTimerRef = useRef<number | null>(null)
   const isAlbumPage = new URLSearchParams(window.location.search).get('album') === '1'
@@ -102,7 +105,7 @@ export default function App() {
       const signedPhotos = await Promise.all((memoryRows || []).map(async (photo: {id:string;participant_id:string;storage_path:string}) => {
         const { data } = await supabase.storage.from('family-memories').createSignedUrl(photo.storage_path, 60 * 60 * 6)
         const owner = people.find(person => person.id === photo.participant_id)
-        return data?.signedUrl ? { ...photo, name: owner?.name || 'Participante', url: data.signedUrl } : null
+        return data?.signedUrl ? { ...photo, name: owner?.name || 'Participante', url: data.signedUrl, mediaType: /\\.(mp4|mov|webm|m4v)$/i.test(photo.storage_path) ? 'video' as const : 'image' as const } : null
       }))
       setFamilyMemoryPhotos(shuffleFamilyPhotos(signedPhotos.filter((photo): photo is FamilyMemoryPhoto => !!photo)))
     }
@@ -501,6 +504,40 @@ export default function App() {
     setAlbumMusicOn(false)
   }
 
+  async function uploadAlbumMedia(files: FileList | null) {
+    const person = participants.find(item => item.id === albumUploaderId)
+    const selectedFiles = Array.from(files || [])
+    if (!selectedFiles.length) return
+    if (!person) { setAlbumUploadMessage('Primero selecciona tu nombre.'); return }
+    const valid = selectedFiles.every(file =>
+      (file.type.startsWith('image/') && file.size <= 8 * 1024 * 1024) ||
+      (file.type.startsWith('video/') && file.size <= 100 * 1024 * 1024)
+    )
+    if (!valid) { setAlbumUploadMessage('Cada foto debe pesar máximo 8 MB y cada video máximo 100 MB.'); return }
+    setAlbumUploadBusy(true); setAlbumUploadMessage('Subiendo tus recuerdos…')
+    const rows: {participant_id:string;storage_path:string}[] = []
+    for (const [index,file] of selectedFiles.entries()) {
+      const ext = file.name.split('.').pop()?.toLowerCase() || (file.type.startsWith('video/') ? 'mp4' : 'jpg')
+      const path = person.id + '-album-' + Date.now() + '-' + index + '.' + ext
+      const { error } = await supabase.storage.from('family-memories').upload(path, file, { upsert:false, cacheControl:'3600', contentType:file.type })
+      if (error) {
+        setAlbumUploadMessage('No se pudo subir ' + file.name + ': ' + error.message)
+        setAlbumUploadBusy(false)
+        return
+      }
+      rows.push({participant_id:person.id,storage_path:path})
+    }
+    const { error } = await supabase.from('family_memory_photos').insert(rows)
+    if (error) {
+      setAlbumUploadMessage('Los archivos se subieron, pero no se pudieron registrar: ' + error.message)
+      setAlbumUploadBusy(false)
+      return
+    }
+    setAlbumUploadMessage('¡Listo! Se agregaron ' + rows.length + (rows.length === 1 ? ' recuerdo.' : ' recuerdos.'))
+    setAlbumUploadBusy(false)
+    await refreshFamilyMemoryPhotos()
+  }
+
   async function downloadAlbumPhoto(photo: FamilyMemoryPhoto) {
     try {
       const response = await fetch(photo.url)
@@ -536,16 +573,31 @@ export default function App() {
   if (isAlbumPage) return <main className="family-album">
     <div className="album-glow album-glow-one"/><div className="album-glow album-glow-two"/>
     <header className="album-header"><div className="album-brand">✦ NAVIDAD PIÑA · 2026 ✦</div><p className="eyebrow">UN RECUERDO PARA SIEMPRE</p><h1>Nuestra familia,<br/><em>nuestros momentos</em></h1><p className="album-intro">Cada fotografía guarda una historia. Gracias por ser parte de la nuestra.</p>
+      <div className="album-upload-panel">
+        <div className="album-upload-heading"><strong>✦ Comparte más recuerdos</strong><span>Sube varias fotos y videos de la familia</span></div>
+        <div className="album-upload-controls">
+          <select aria-label="Quién está subiendo" value={albumUploaderId} onChange={event=>setAlbumUploaderId(event.target.value)}>
+            <option value="">Selecciona tu nombre</option>
+            {grouped.map(group=><optgroup key={group.key} label={group.title}>{group.people.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</optgroup>)}
+          </select>
+          <label className={'album-upload-button'+(albumUploadBusy?' is-busy':'')}>
+            {albumUploadBusy?'Subiendo…':'＋ Subir fotos y videos'}
+            <input type="file" accept="image/*,video/*" multiple disabled={albumUploadBusy || !albumUploaderId} onChange={event=>{void uploadAlbumMedia(event.target.files);event.currentTarget.value=''}}/>
+          </label>
+        </div>
+        <p className="album-upload-help">Fotos: máximo 8 MB · Videos: máximo 100 MB cada uno.</p>
+        {albumUploadMessage && <p className="album-upload-message" role="status">{albumUploadMessage}</p>}
+      </div>
       <div className="album-actions"><button className="album-music-button" onClick={()=>albumMusicOn?stopAlbumMusic():startAlbumMusic()}>{albumMusicOn?'♫ Silenciar música':'♫ Escuchar música'}</button><span>{familyMemoryPhotos.length} recuerdos compartidos</span></div>
     </header>
     {loading ? <div className="album-loading">Preparando nuestros recuerdos…</div> : familyMemoryPhotos.length ? <section className="album-gallery" aria-label="Fotos familiares">
       {familyMemoryPhotos.map((photo,index)=><article className="album-photo-card" key={photo.id} style={{animationDelay:(index%18)*.07+'s'}}>
-        <button className="album-photo-open" onClick={()=>setAlbumLightbox(photo)} aria-label={'Ver foto de '+photo.name}><img src={photo.url} loading={index>8?'lazy':'eager'} alt={'Recuerdo familiar compartido por '+photo.name}/><span className="album-photo-zoom">Ver foto ↗</span></button>
+        <button className="album-photo-open" onClick={()=>setAlbumLightbox(photo)} aria-label={(photo.mediaType === 'video' ? 'Ver video de ' : 'Ver foto de ')+photo.name}>{photo.mediaType === 'video' ? <video src={photo.url} muted playsInline preload="metadata"/> : <img src={photo.url} loading={index>8?'lazy':'eager'} alt={'Recuerdo familiar compartido por '+photo.name}/>}<span className="album-photo-zoom">{photo.mediaType === 'video' ? 'Ver video ▶' : 'Ver foto ↗'}</span></button>
         <div className="album-photo-caption"><span>{photo.name}</span><button onClick={()=>downloadAlbumPhoto(photo)} aria-label={'Descargar foto de '+photo.name}>↓ Descargar</button></div>
       </article>)}
     </section> : <div className="album-loading">Todavía no hay fotos familiares compartidas.</div>}
     <footer className="album-footer"><span>✦ THE PIÑAS FAMILY · NAVIDAD 2026 ✦</span><p>Una familia. Muchas personalidades. Cero humildad.</p></footer>
-    {albumLightbox && <div className="album-lightbox" role="dialog" aria-modal="true" onClick={()=>setAlbumLightbox(null)}><button className="album-lightbox-close" onClick={()=>setAlbumLightbox(null)} aria-label="Cerrar">×</button><img src={albumLightbox.url} alt={'Foto de '+albumLightbox.name} onClick={event=>event.stopPropagation()}/><div className="album-lightbox-actions" onClick={event=>event.stopPropagation()}><span>{albumLightbox.name}</span><button onClick={()=>downloadAlbumPhoto(albumLightbox)}>↓ Descargar foto</button></div></div>}
+    {albumLightbox && <div className="album-lightbox" role="dialog" aria-modal="true" onClick={()=>setAlbumLightbox(null)}><button className="album-lightbox-close" onClick={()=>setAlbumLightbox(null)} aria-label="Cerrar">×</button>{albumLightbox.mediaType === 'video' ? <video src={albumLightbox.url} controls autoPlay playsInline onClick={event=>event.stopPropagation()}/> : <img src={albumLightbox.url} alt={'Foto de '+albumLightbox.name} onClick={event=>event.stopPropagation()}/>} <div className="album-lightbox-actions" onClick={event=>event.stopPropagation()}><span>{albumLightbox.name}</span><button onClick={()=>downloadAlbumPhoto(albumLightbox)}>↓ Descargar foto</button></div></div>}
   </main>
 
   return <main className="app-shell">
