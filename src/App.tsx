@@ -252,13 +252,14 @@ export default function App() {
         return <div className="category-card" key={cat.id}>
           <div className="category-number">{String(i+1).padStart(2,'0')}</div>
           <div className="category-info"><span>{cat.group_type==='adult'?'CATEGORÍA ADULTOS':cat.group_type==='child'?'CATEGORÍA NIÑOS':'PREMIO ESPECIAL'}</span><h3>{cat.name}</h3><p>{cat.description}</p></div>
-          <div className="nominee-grid">
-            {candidates.filter(p=>p.id!==selected.id).map(person=><button type="button" key={person.id} className={'nominee-option '+(selections[cat.id]===person.id?'chosen':'')} onClick={()=>setSelections(s=>({...s,[cat.id]:person.id}))}>
-              {person.selfie_photo_url?<img src={person.selfie_photo_url} alt=""/>:<span className="nominee-placeholder">{person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>}
-              <span><b>{person.name}</b><small>{familyNames[person.family]||person.family}</small></span>
-              <i>{selections[cat.id]===person.id?'✓':'+'}</i>
-            </button>)}
-          </div>
+          <select className="nominee-select" value={selections[cat.id]||''} onChange={e=>setSelections(current=>({...current,[cat.id]:e.target.value}))}>
+            <option value="">Toca para elegir a alguien…</option>
+            {candidates.filter(p=>p.id!==selected.id).map(person=><option key={person.id} value={person.id}>{person.name} · {familyNames[person.family]||person.family}</option>)}
+          </select>
+          {selections[cat.id] && (()=>{const nominee=participants.find(p=>p.id===selections[cat.id]);return nominee?<div className="selected-nominee">
+            {nominee.selfie_photo_url?<img src={nominee.selfie_photo_url} alt=""/>:<span className="avatar">{nominee.name.slice(0,1)}</span>}
+            <span><small>TU NOMINADO/A</small><b>{nominee.name}</b></span>
+          </div>:null})()}
         </div>
       })}
       {message && <div className="notice error"><AlertCircle size={16}/>{message}</div>}
