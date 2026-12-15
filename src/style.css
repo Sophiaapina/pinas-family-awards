@@ -143,3 +143,43 @@
 .winner-controls .primary-button{width:100%;justify-content:center}
 @keyframes winnerEntrance{0%{opacity:0;transform:translateY(24px) scale(.92);filter:blur(8px)}100%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
 @media(max-width:600px){.photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.winner-presentation{padding:22px 12px}}
+
+
+/* Experiencia Oscars: cuenta regresiva, confirmación y gran final */
+.countdown-panel{max-width:520px;margin:28px auto 34px;padding:19px 22px;border:1px solid rgba(216,182,106,.35);border-radius:14px;background:radial-gradient(ellipse at 50% 0,rgba(216,182,106,.12),transparent 70%),#12100d;box-shadow:0 12px 40px rgba(0,0,0,.2);text-align:center}
+.countdown-label,.countdown-foot{display:block;color:#d8b66a;font-size:9px;letter-spacing:2px}
+.countdown-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:15px 0}
+.countdown-grid div{padding:9px 4px;border-right:1px solid rgba(216,182,106,.17)}
+.countdown-grid div:last-child{border:0}
+.countdown-grid b{display:block;color:#fff0d1;font:32px 'Playfair Display',Georgia,serif}
+.countdown-grid small{display:block;margin-top:3px;color:#9e927d;font-size:8px;letter-spacing:1.5px}
+.countdown-foot{color:#9e927d;font-size:8px;letter-spacing:1.4px}
+.confirmation-ticket{display:flex;flex-direction:column;gap:12px;max-width:390px;margin:25px auto;padding:23px 20px;border:1px solid rgba(216,182,106,.35);border-radius:12px;background:linear-gradient(145deg,#211a10,#100f0d);box-shadow:0 15px 40px rgba(0,0,0,.25)}
+.confirmation-ticket span{color:#d8b66a;font-size:8px;letter-spacing:1.6px}
+.confirmation-ticket b{color:#fff0d1;font:22px 'Playfair Display',Georgia,serif}
+.confirmation-ticket small{color:#b8ad9a;font-size:11px;line-height:1.6}
+.confirmation-ticket strong{color:#d8b66a;font-size:12px}
+.envelope-stage{padding:12px 0 20px;text-align:center}
+.gold-envelope{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;width:min(270px,80%);height:180px;margin:20px auto 26px;border:1px solid #e2c77e;border-radius:8px;background:linear-gradient(145deg,#d9bd78,#8d672d);color:#21180b;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 0 0 7px rgba(255,245,210,.16);cursor:pointer;transition:transform .25s,filter .25s}
+.gold-envelope:before{content:"";position:absolute;inset:0;background:linear-gradient(145deg,transparent 49%,rgba(255,246,214,.28) 50%,transparent 51%);clip-path:polygon(0 0,100% 0,50% 58%)}
+.gold-envelope:hover{transform:translateY(-5px) scale(1.02);filter:brightness(1.1)}
+.envelope-seal{z-index:1;display:grid;place-items:center;width:43px;height:43px;border:1px solid #f7e9bd;border-radius:50%;background:#3b2b14;color:#f1d994;font-size:20px}
+.gold-envelope b,.gold-envelope small{z-index:1;letter-spacing:2px}.gold-envelope b{font-size:12px}.gold-envelope small{font-size:8px}
+.grand-finale{position:relative;overflow:hidden;margin:20px 0;padding:28px 16px;border:1px solid rgba(216,182,106,.35);border-radius:16px;background:radial-gradient(ellipse at 50% 0,rgba(216,182,106,.16),transparent 65%),#100f0d;text-align:center}
+.grand-finale>h2{position:relative;margin:12px 0 24px;color:#fff0d5;font:38px 'Playfair Display',Georgia,serif}
+.grand-finale>h2 em{color:#e3c47b}
+.final-winners{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;text-align:left}
+.final-winner{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid rgba(216,182,106,.17);border-radius:9px;background:rgba(255,255,255,.035)}
+.final-winner img,.final-initial{width:43px;height:43px;flex:none;border-radius:50%;object-fit:cover;border:1px solid #c9a65d}
+.final-initial{display:grid;place-items:center;background:#302415;color:#f0d38e}
+.final-winner div{display:flex;flex:1;flex-direction:column;min-width:0;gap:4px}
+.final-winner small{overflow-wrap:anywhere;color:#c5a967;font-size:8px;line-height:1.3}
+.final-winner b{overflow-wrap:anywhere;color:#fff0d5;font-size:11px}
+.final-winner>strong{color:#e5ca88;font-size:12px}
+.final-thanks{position:relative;margin:25px 0 0;color:#d8b66a;font-size:10px;letter-spacing:1.3px}
+.confetti-burst{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.confetti-burst i{position:absolute;top:-15px;width:7px;height:13px;background:#d8b66a;opacity:0;animation:confettiFall 2.8s ease-in infinite}
+.confetti-burst i:nth-child(3n){background:#f5e6bb;width:5px;height:8px}
+.confetti-burst i:nth-child(3n + 1){background:#9b783d;transform:rotate(35deg)}
+@keyframes confettiFall{0%{opacity:0;transform:translateY(-10px) rotate(0)}12%{opacity:1}100%{opacity:0;transform:translateY(480px) rotate(650deg)}}
+@media(max-width:560px){.countdown-panel{padding:16px 10px}.countdown-grid{gap:3px}.countdown-grid b{font-size:27px}.final-winners{grid-template-columns:1fr}.grand-finale>h2{font-size:31px}}
