@@ -503,3 +503,18 @@
 @keyframes familyPhotoFloat{0%{opacity:0;transform:translateY(18px) rotate(-7deg) scale(.88)}12%{opacity:.78}50%{opacity:.9;transform:translateY(-13px) rotate(4deg) scale(1)}88%{opacity:.78}100%{opacity:0;transform:translateY(-28px) rotate(-4deg) scale(.94)}}
 @media(max-width:700px){.floating-memory{width:clamp(52px,16vw,82px);padding:3px}.floating-memory-5,.floating-memory-6,.floating-memory-7,.floating-memory-8{display:none}.floating-memory-1{left:-5%;top:8%}.floating-memory-2{right:-5%;top:8%}.floating-memory-3{left:-3%;bottom:5%}.floating-memory-4{right:-3%;bottom:5%}.award-category-with-memories{padding-left:28px;padding-right:28px}}
 @media(prefers-reduced-motion:reduce){.floating-memory{animation:none;opacity:.55}}
+
+
+/* Mantener los controles de la gala visibles después de revelar el sobre */
+.award-cinema{overflow:hidden}
+.award-cinema-content{min-height:0;min-width:0}
+.award-cinema-controls{flex:0 0 auto;position:relative;z-index:20;padding:10px 0 max(8px,env(safe-area-inset-bottom))}
+.award-envelope-is-open .award-cinema-content{justify-content:center;padding-top:8px;padding-bottom:8px}
+.award-envelope-is-open .award-winner-stage{max-height:100%;gap:0}
+.award-envelope-is-open .award-winner-photo{width:clamp(120px,22vh,230px);height:clamp(120px,22vh,230px);margin:4px auto 8px}
+.award-envelope-is-open .award-winner-stage h2{font-size:clamp(29px,5vh,52px);margin:2px 0}
+.award-envelope-is-open .award-winner-intro{margin:5px 0 2px}
+.award-envelope-is-open .award-vote-count{margin:3px 0;font-size:11px}
+.award-envelope-is-open .award-photo-hint{margin:3px 0;font-size:10px}
+@media(max-height:700px){.award-envelope-is-open .award-winner-photo{width:clamp(105px,19vh,175px);height:clamp(105px,19vh,175px)}.award-cinema-controls{padding-top:5px}.award-cinema-controls button{min-height:40px;padding:8px 13px}}
+@media(max-width:600px){.award-cinema-controls{gap:6px;padding-top:7px}.award-cinema-controls button{min-height:42px;padding:9px 8px}.award-envelope-is-open .award-winner-photo{width:min(35vh,190px);height:min(35vh,190px)}}
