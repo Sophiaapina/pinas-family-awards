@@ -139,14 +139,15 @@ export default function App() {
   const ceremonyFinalIndex = 2 + ceremonyFlow.length
 
   useEffect(() => {
-    if (!ceremonyFullscreen || !envelopeOpen || presentationIndex < 1) return
-    const category = categories[presentationIndex - 1]
+    if (!ceremonyFullscreen || !envelopeOpen || presentationIndex < 2) return
+    const flowItem = ceremonyFlow[presentationIndex - 2]
+    const category = flowItem?.type === 'category' ? flowItem.category : null
     const winner = category ? ceremonyWinners[category.id] : null
     if (!winner?.person.selfie_photo_url || !winner.person.photo_url) return
     setWinnerPhotoFlipped(false)
     const timer = window.setTimeout(() => { setWinnerPhotoFlipped(true); playCeremonySound('chime') }, 3000)
     return () => window.clearTimeout(timer)
-  }, [ceremonyFullscreen, envelopeOpen, presentationIndex, categories, ceremonyWinners])
+  }, [ceremonyFullscreen, envelopeOpen, presentationIndex, ceremonyFlow, ceremonyWinners])
 
   const grouped = useMemo(() => familyOrder.map(f=>({
     key:f, title:familyNames[f], people:participants.filter(p=>p.family===f)
