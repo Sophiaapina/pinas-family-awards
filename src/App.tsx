@@ -21,6 +21,7 @@ export default function App() {
   const [selected, setSelected] = useState<Participant | null>(null)
   const [selections, setSelections] = useState<Selection>({})
   const [currentCategoryIndex, setCurrentCategoryIndex] = useState(0)
+  const [votingIntroGroup, setVotingIntroGroup] = useState<'adult'|'child'|'mixed'|null>('adult')
   const [page, setPage] = useState<'invitation'|'home'|'memories'|'vote'|'done'|'admin'>(() => new URLSearchParams(window.location.search).get('admin') === '1' ? 'admin' : 'invitation')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -161,8 +162,33 @@ export default function App() {
 
   function startVoting(person: Participant) {
     if (person.has_voted) return
-    setSelected(person); setSelections({}); setCurrentCategoryIndex(0); setMessage(''); setSelfieFile(null); setFamilyPhotoFiles([]); setSelfiePreview(person.selfie_photo_url || ''); setFamilyPhotoPreviews([]); setPage('memories')
+    let saved: Selection = {}
+    try { saved = JSON.parse(localStorage.getItem('pinas-awards-draft-' + person.id) || '{}') as Selection } catch { saved = {} }
+    setSelected(person); setSelections(saved); setCurrentCategoryIndex(0); setVotingIntroGroup('adult'); setMessage(''); setSelfieFile(null); setFamilyPhotoFiles([]); setSelfiePreview(person.selfie_photo_url || ''); setFamilyPhotoPreviews([]); setPage('memories')
   }
+
+  useEffect(() => {
+    if (!selected || selected.has_voted) return
+    try { localStorage.setItem('pinas-awards-draft-' + selected.id, JSON.stringify(selections)) } catch { /* El navegador puede bloquear el almacenamiento local. */ }
+  }, [selected, selections])
+
+  const votingGroups = useMemo(() => ({
+    adult: categories.filter(category => category.group_type === 'adult'),
+    child: categories.filter(category => category.group_type === 'child'),
+    mixed: categories.filter(category => category.group_type === 'mixed')
+  }), [categories])
+
+  const orderedVotingCategories = useMemo(() => [...votingGroups.adult, ...votingGroups.child, ...votingGroups.mixed], [votingGroups])
+  const currentVotingGroup = categories[currentCategoryIndex]?.group_type || 'adult'
+  const groupTitle = currentVotingGroup === 'adult' ? 'Premios para adultos' : currentVotingGroup === 'child' ? 'Premios para niños' : 'Menciones honoríficas'
+  const groupSubtitle = currentVotingGroup === 'adult' ? 'Es momento de reconocer a las grandes personalidades de la familia.' : currentVotingGroup === 'child' ? 'Ahora les toca brillar a los más pequeños de la familia.' : 'Reconocimientos especiales en los que puede participar toda la familia.'
+  const groupEmoji = currentVotingGroup === 'adult' ? '🥂' : currentVotingGroup === 'child' ? '⭐' : '✨'
+  const groupCategories = votingGroups[currentVotingGroup]
+  const groupPosition = groupCategories.findIndex(category => category.id === categories[currentCategoryIndex]?.id)
+  const groupIndex = currentVotingGroup === 'adult' ? 0 : currentVotingGroup === 'child' ? 1 : 2
+  const groupNames: ('adult'|'child'|'mixed')[] = ['adult','child','mixed']
+  const nextGroup = groupNames[groupIndex + 1] || null
+
 
 
   async function uploadVotingPhotos(returnToHome = false) {
@@ -202,7 +228,7 @@ export default function App() {
     setUploadingMemories(false)
     setSelfieFile(null); setFamilyPhotoFiles([]); setFamilyPhotoPreviews([])
     if (returnToHome) { setMessage(''); setSelected(null); setPage('home') }
-    else setPage('vote')
+    else { setVotingIntroGroup('adult'); setPage('vote') }
   }
 
   async function submitVote() {
@@ -223,6 +249,7 @@ export default function App() {
     })
     setBusy(false)
     if (error) { setMessage(error.message.includes('already') ? 'Este nombre ya registró su voto.' : error.message); await loadData(); return }
+    try { localStorage.removeItem('pinas-awards-draft-' + selected.id) } catch { /* No impide registrar el voto. */ }
     await loadData()
     setPage('done')
   }
@@ -356,40 +383,70 @@ export default function App() {
     {page==='vote' && selected && <section className="voting-section">
       <button className="back-link" onClick={()=>setPage('home')}>← Volver a participantes</button>
       <p className="eyebrow">BOLETA OFICIAL · VOTO SECRETO</p><h1>Hola, <em>{selected.name}</em></h1>
-      <p className="intro">Avanza una categoría a la vez. Elige a una persona por premio; no puedes elegirte a ti.</p>
+      <p className="intro">Tu votación está dividida en tres etapas. Tus respuestas se guardan automáticamente en este dispositivo.</p>
       <div className="voter-pill"><ShieldCheck size={16}/> Votando como {selected.name}</div>
       {categories.length===0 ? <div className="notice error">No hay categorías activas. El administrador debe configurar la boleta.</div> : (() => {
         const cat = categories[currentCategoryIndex]
         if (!cat) return null
         const candidates = participants.filter(person => (cat.group_type==='mixed' || person.age_group===cat.group_type) && person.id!==selected.id)
         const answered = categories.filter(category => !!selections[category.id]).length
-        const sectionLabel = cat.group_type==='adult' ? 'PREMIO PARA ADULTOS' : cat.group_type==='child' ? 'PREMIO PARA NIÑOS' : 'PREMIO ESPECIAL · TODA LA FAMILIA'
+        const sectionLabel = cat.group_type==='adult' ? 'PREMIOS PARA ADULTOS' : cat.group_type==='child' ? 'PREMIOS PARA NIÑOS' : 'MENCIONES HONORÍFICAS'
+        const isGroupStart = groupPosition === 0
+        const isGroupEnd = groupPosition === groupCategories.length - 1
+        const nextIndex = currentCategoryIndex + 1
+        const nextCategory = categories[nextIndex]
+        const goNext = () => {
+          setCurrentCategoryIndex(nextIndex)
+          if (nextCategory && nextCategory.group_type !== cat.group_type) setVotingIntroGroup(nextCategory.group_type)
+          else setVotingIntroGroup(null)
+          setMessage('')
+        }
         return <>
-          <div className="ballot-progress">
-            <div className="ballot-progress-head"><span>{sectionLabel}</span><b>{currentCategoryIndex+1} de {categories.length}</b></div>
-            <div className="ballot-progress-track"><span style={{width:`${(currentCategoryIndex+1)/categories.length*100}%`}}/></div>
-            <small>{answered} de {categories.length} categorías respondidas</small>
+          <div className="voting-stage-tabs">
+            {(['adult','child','mixed'] as const).map((group,index)=><div key={group} className={`voting-stage-tab ${groupIndex===index?'active':groupIndex>index?'complete':''}`}>
+              <span>{groupIndex>index?'✓':index+1}</span><small>{group==='adult'?'Adultos':group==='child'?'Niños':'Menciones'}</small>
+            </div>)}
           </div>
-          <div className="category-card ballot-step-card" key={cat.id}>
-            <div className="category-number">{String(currentCategoryIndex+1).padStart(2,'0')}</div>
-            <div className="category-info"><span>{sectionLabel}</span><h3>{cat.name}</h3><p>{cat.description}</p></div>
-            <select className="nominee-select" value={selections[cat.id]||''} onChange={event=>setSelections(current=>({...current,[cat.id]:event.target.value}))}>
-              <option value="">Toca para elegir a alguien…</option>
-              {candidates.map(person=><option key={person.id} value={person.id}>{person.name} · {familyNames[person.family]||person.family}</option>)}
-            </select>
-            {selections[cat.id] && (()=>{const nominee=participants.find(person=>person.id===selections[cat.id]);return nominee?<div className="selected-nominee">
-              {nominee.selfie_photo_url?<img src={nominee.selfie_photo_url} alt=""/>:<span className="avatar">{nominee.name.slice(0,1)}</span>}
-              <span><small>TU NOMINADO/A</small><b>{nominee.name}</b></span>
-            </div>:null})()}
-          </div>
-          {message && <div className="notice error"><AlertCircle size={16}/>{message}</div>}
-          <div className="ballot-navigation">
-            <button className="ballot-secondary-button" disabled={currentCategoryIndex===0} onClick={()=>{setCurrentCategoryIndex(index=>Math.max(0,index-1));setMessage('')}}>← Anterior</button>
-            {currentCategoryIndex<categories.length-1
-              ? <button className="primary-button ballot-next-button" disabled={!selections[cat.id]} onClick={()=>{setCurrentCategoryIndex(index=>Math.min(categories.length-1,index+1));setMessage('')}}>Siguiente categoría <span>→</span></button>
-              : <button className="primary-button ballot-next-button" disabled={busy||!selections[cat.id]||answered!==categories.length} onClick={submitVote}>{busy?'Enviando voto…':'Enviar mi votación'} <span>✦</span></button>}
-          </div>
-          <p className="privacy-note">Puedes regresar para cambiar tus respuestas. Tu voto se registra hasta presionar “Enviar mi votación” al final.</p>
+          {votingIntroGroup && <div className="voting-section-intro" key={votingIntroGroup}>
+            <span className="voting-section-symbol">{votingIntroGroup==='adult'?'🥂':votingIntroGroup==='child'?'⭐':'✨'}</span>
+            <p className="eyebrow">ETAPA {groupIndex+1} DE 3</p>
+            <h2>{votingIntroGroup==='adult'?'Premios para adultos':votingIntroGroup==='child'?'Premios para niños':'Menciones honoríficas'}</h2>
+            <p>{votingIntroGroup==='adult'?'Es momento de reconocer a las grandes personalidades de la familia.':votingIntroGroup==='child'?'Ahora les toca brillar a los más pequeños de la familia.':'Reconocimientos especiales en los que puede participar toda la familia.'}</p>
+            <div className="voting-section-count">{votingGroups[votingIntroGroup].length} categorías · {votingGroups[votingIntroGroup].filter(category=>selections[category.id]).length} respondidas</div>
+            <button className="primary-button" onClick={()=>setVotingIntroGroup(null)}>Comenzar esta etapa <span>→</span></button>
+            {groupIndex>0 && <button className="ballot-secondary-button" onClick={()=>{setCurrentCategoryIndex(Math.max(0,currentCategoryIndex-1));setVotingIntroGroup(null)}}>← Regresar a la etapa anterior</button>}
+          </div>}
+          {!votingIntroGroup && <>
+            <div className="ballot-progress">
+              <div className="ballot-progress-head"><span>{sectionLabel}</span><b>{groupPosition+1} de {groupCategories.length}</b></div>
+              <div className="ballot-progress-track"><span style={{width:`${(groupPosition+1)/Math.max(1,groupCategories.length)*100}%`}}/></div>
+              <small>{answered} de {categories.length} respuestas guardadas en total</small>
+            </div>
+            <div className="category-card ballot-step-card" key={cat.id}>
+              <div className="category-number">{String(groupPosition+1).padStart(2,'0')}</div>
+              <div className="category-info"><span>{sectionLabel}</span><h3>{cat.name}</h3><p>{cat.description}</p></div>
+              <select className="nominee-select" value={selections[cat.id]||''} onChange={event=>setSelections(current=>({...current,[cat.id]:event.target.value}))}>
+                <option value="">Toca para elegir a alguien…</option>
+                {candidates.map(person=><option key={person.id} value={person.id}>{person.name} · {familyNames[person.family]||person.family}</option>)}
+              </select>
+              {selections[cat.id] && (()=>{const nominee=participants.find(person=>person.id===selections[cat.id]);return nominee?<div className="selected-nominee">
+                {nominee.selfie_photo_url?<img src={nominee.selfie_photo_url} alt=""/>:<span className="avatar">{nominee.name.slice(0,1)}</span>}
+                <span><small>TU NOMINADO/A</small><b>{nominee.name}</b></span>
+              </div>:null})()}
+            </div>
+            {message && <div className="notice error"><AlertCircle size={16}/>{message}</div>}
+            <div className="ballot-navigation">
+              <button className="ballot-secondary-button" disabled={currentCategoryIndex===0} onClick={()=>{setCurrentCategoryIndex(index=>Math.max(0,index-1));setVotingIntroGroup(null);setMessage('')}}>← Anterior</button>
+              {!isGroupEnd
+                ? <button className="primary-button ballot-next-button" disabled={!selections[cat.id]} onClick={goNext}>Siguiente categoría <span>→</span></button>
+                : nextGroup
+                  ? <button className="primary-button ballot-next-button" disabled={!selections[cat.id]} onClick={goNext}>Terminar {cat.group_type==='adult'?'premios de adultos':'premios para niños'} <span>→</span></button>
+                  : <button className="primary-button ballot-next-button" disabled={busy||!selections[cat.id]||answered!==categories.length} onClick={submitVote}>{busy?'Enviando voto…':'Enviar mi votación'} <span>✦</span></button>}
+            </div>
+            <div className="ballot-save-note"><ShieldCheck size={14}/> Respuesta guardada automáticamente en este dispositivo.</div>
+            <button className="save-later-button" onClick={()=>{setPage('home');setMessage('')}}>Guardar y continuar después</button>
+            <p className="privacy-note">Puedes regresar para cambiar tus respuestas. Tu voto solo se registra cuando termines las tres etapas y presiones “Enviar mi votación”.</p>
+          </>}
         </>
       })()}
     </section>}
