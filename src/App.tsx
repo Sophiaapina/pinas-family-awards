@@ -109,7 +109,7 @@ export default function App() {
       })).sort((a, b) => b.total - a.total || a.person.name.localeCompare(b.person.name, 'es'))
       if (cat.group_type === 'mixed') result[cat.id] = ranked[0]?.total ? ranked[0] : null
       else {
-        const winner = ranked.find(item => item.total > 0 && !claimed[cat.group_type].has(item.person.id)) || null
+        const winner = ranked.find(item => !claimed[cat.group_type].has(item.person.id)) || null
         result[cat.id] = winner
         if (winner) claimed[cat.group_type].add(winner.person.id)
       }
@@ -436,9 +436,9 @@ export default function App() {
               const winner = cat ? ceremonyWinners[cat.id] : null
               return <div className="envelope-stage" key={cat?.id || presentationIndex}>
                 <span className="winner-category">{cat?.name || 'Premio especial'}</span>
-                {!envelopeOpen ? <button className="gold-envelope" onClick={()=>{playCeremonySound('open');setEnvelopeOpen(true)}} aria-label="Abrir sobre del premio"><span className="envelope-seal">✦</span><b>ABRIR SOBRE</b><small>THE PIÑAS ACADEMY</small></button> : winner && winner.total > 0 ? <div className="winner-reveal"><span className="winner-category">Y EL PREMIO ES PARA…</span>{winner.person.photo_url ? <img src={winner.person.photo_url} alt={winner.person.name}/> : <span className="winner-placeholder">{winner.person.name.slice(0,1)}</span>}<h2>{winner.person.name}</h2><p>{winner.total} {winner.total===1?'voto':'votos'}</p></div> : <div className="winner-reveal"><h2>Sin votos todavía</h2><p>Esta categoría no recibió nominaciones.</p></div>}
+                {!envelopeOpen ? <button className="gold-envelope" onClick={()=>{playCeremonySound('open');setEnvelopeOpen(true)}} aria-label="Abrir sobre del premio"><span className="envelope-seal">✦</span><b>ABRIR SOBRE</b><small>THE PIÑAS ACADEMY</small></button> : winner ? <div className="winner-reveal"><span className="winner-category">Y EL PREMIO ES PARA…</span>{winner.person.photo_url ? <img src={winner.person.photo_url} alt={winner.person.name}/> : <span className="winner-placeholder">{winner.person.name.slice(0,1)}</span>}<h2>{winner.person.name}</h2><p>{winner.total} {winner.total===1?'voto':'votos'}</p></div> : <div className="winner-reveal"><h2>Sin votos todavía</h2><p>Esta categoría no recibió nominaciones.</p></div>}
               </div>
-            })() : <div className="grand-finale"><div className="confetti-burst">{Array.from({length:42},(_,i)=><i key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i%10)*.12}s`}}/>)}</div><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h2>¡Y estos son<br/><em>nuestros ganadores!</em></h2><div className="final-winners">{categories.map(cat=>{const winner=ceremonyWinners[cat.id];return winner&&winner.total>0?<div className="final-winner" key={cat.id}>{winner.person.photo_url?<img src={winner.person.photo_url} alt=""/>:<span className="final-initial">{winner.person.name.slice(0,1)}</span>}<div><small>{cat.name}</small><b>{winner.person.name}</b></div><strong>{winner.total}</strong></div>:null})}</div><p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div>}
+            })() : <div className="grand-finale"><div className="confetti-burst">{Array.from({length:42},(_,i)=><i key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i%10)*.12}s`}}/>)}</div><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h2>¡Y estos son<br/><em>nuestros ganadores!</em></h2><div className="final-winners">{categories.map(cat=>{const winner=ceremonyWinners[cat.id];return winner?<div className="final-winner" key={cat.id}>{winner.person.photo_url?<img src={winner.person.photo_url} alt=""/>:<span className="final-initial">{winner.person.name.slice(0,1)}</span>}<div><small>{cat.name}</small><b>{winner.person.name}</b></div><strong>{winner.total}</strong></div>:null})}</div><p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div>}
             <div className="winner-controls">
               <p className="privacy-note">La gala ahora se controla manualmente: tú decides cuándo revelar cada premio.</p>
               <button className="primary-button" onClick={()=>{setAutoPlayCeremony(false);setPresentationIndex(1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);setCeremonyFullscreen(true);playCeremonySound('start');if(document.documentElement.requestFullscreen){void document.documentElement.requestFullscreen().catch(()=>{})}}}>
@@ -469,7 +469,7 @@ export default function App() {
           {!envelopeOpen ? <div className="award-suspense">
             <div className="award-suspense-seal">✦</div><p>Y EL PREMIO ES PARA…</p><h2>¿Quién será la estrella?</h2>
             <button className="award-reveal-button" onClick={()=>{setEnvelopeOpen(true);playCeremonySound('reveal')}}>REVELAR GANADOR <span>✦</span></button>
-          </div> : winner && winner.total > 0 ? <div className="award-winner-stage">
+          </div> : winner ? <div className="award-winner-stage">
             <p className="award-winner-intro">EL PREMIO ES PARA</p>
             <button className="award-winner-photo" onClick={()=>{if(secondPhoto){setWinnerPhotoFlipped(v=>!v);playCeremonySound('chime')}}} aria-label={winnerPhotoFlipped?'Ver foto que subió el participante':'Ver retrato oficial'}>
               {shownPhoto ? <img src={shownPhoto} alt={person?.name || 'Ganador'}/> : <span className="award-winner-initial">{person?.name.slice(0,1)}</span>}
@@ -481,7 +481,7 @@ export default function App() {
         </div>
       })() : <div className="award-grand-finale">
         <p className="award-cinema-kicker">THE PIÑAS FAMILY AWARDS · 2026</p><h1>¡Una familia de estrellas!</h1>
-        <div className="award-finale-grid">{categories.map(cat=>{const w=ceremonyWinners[cat.id];return w&&w.total>0?<div key={cat.id}><small>{cat.name}</small><b>{w.person.name}</b></div>:null})}</div>
+        <div className="award-finale-grid">{categories.map(cat=>{const w=ceremonyWinners[cat.id];return w?<div key={cat.id}><small>{cat.name}</small><b>{w.person.name}</b></div>:null})}</div>
         <p>Una familia. Muchas personalidades. Cero humildad.</p>
       </div>}
       <footer className="award-cinema-controls">
