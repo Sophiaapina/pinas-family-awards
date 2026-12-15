@@ -547,7 +547,7 @@ export default function App() {
       </div>}
     </section>}
 
-    {adminSession && ceremonyFullscreen && <section className="award-cinema" role="dialog" aria-modal="true" aria-label="Presentación de premios">
+    {adminSession && ceremonyFullscreen && <section className={`award-cinema ${envelopeOpen ? "award-envelope-is-open" : ""}`} role="dialog" aria-modal="true" aria-label="Presentación de premios">
       <div className="award-cinema-stars" aria-hidden="true"/>
       <header className="award-cinema-top"><span>🍍 THE PIÑAS FAMILY AWARDS</span><span>2026 · NAVIDAD PIÑA</span></header>
       {presentationIndex === 0 ? <div className="award-welcome-opening">
