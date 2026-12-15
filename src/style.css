@@ -341,3 +341,11 @@
 @keyframes memoryAppear{from{opacity:0;transform:translateY(18px) scale(.96);filter:blur(5px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
 @keyframes winnerCinema{0%{opacity:0;transform:scale(.8);filter:blur(12px)}65%{opacity:1;transform:scale(1.04);filter:blur(0)}100%{transform:scale(1)}}
 @media(max-width:600px){.memory-cinema-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ceremony-preflight{padding:28px 14px}.ceremony-facts{gap:6px}.ceremony-facts span{font-size:9px}}
+
+
+.memory-montage-playback{padding:12px 0 22px;animation:memoryAppear 1s both}
+.memory-montage-playback>h2{margin:10px 0;color:#fff0d5;font:clamp(32px,6vw,52px) 'Playfair Display',Georgia,serif}
+.montage-subtitle{color:#d8b66a;font-size:11px;letter-spacing:2px;text-transform:uppercase}
+.memory-montage-playback .memory-cinema-grid{grid-template-columns:repeat(auto-fill,minmax(105px,1fr));max-height:48vh;overflow:hidden}
+.memory-montage-playback .memory-cinema-grid figure{animation:memoryAppear 1s both,photoDrift 7s ease-in-out infinite alternate}
+@keyframes photoDrift{from{transform:translateY(5px) scale(.98)}to{transform:translateY(-5px) scale(1.015)}}
