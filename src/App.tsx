@@ -15,6 +15,30 @@ const familyNames: Record<string,string> = {
   'Piña 1':'Familia Piña · Grupo 1','Ibarra':'Familia Ibarra','Piña 2':'Familia Piña · Grupo 2'
 }
 
+function shuffleFamilyPhotos(photos: FamilyMemoryPhoto[]) {
+  const byParticipant = new Map<string, FamilyMemoryPhoto[]>()
+  photos.forEach(photo => {
+    const group = byParticipant.get(photo.participant_id) || []
+    group.push(photo)
+    byParticipant.set(photo.participant_id, group)
+  })
+  const shuffle = <T,>(items: T[]) => {
+    const result = [...items]
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[result[i], result[j]] = [result[j], result[i]]
+    }
+    return result
+  }
+  const groups = shuffle([...byParticipant.values()].map(shuffle))
+  const mixed: FamilyMemoryPhoto[] = []
+  const maxPhotos = Math.max(0, ...groups.map(group => group.length))
+  for (let round = 0; round < maxPhotos; round++) {
+    shuffle(groups).forEach(group => { if (group[round]) mixed.push(group[round]) })
+  }
+  return mixed
+}
+
 export default function App() {
   const [participants, setParticipants] = useState<Participant[]>([])
   const [categories, setCategories] = useState<Category[]>([])
@@ -73,7 +97,7 @@ export default function App() {
         const owner = people.find(person => person.id === photo.participant_id)
         return data?.signedUrl ? { ...photo, name: owner?.name || 'Participante', url: data.signedUrl } : null
       }))
-      setFamilyMemoryPhotos(signedPhotos.filter((photo): photo is FamilyMemoryPhoto => !!photo))
+      setFamilyMemoryPhotos(shuffleFamilyPhotos(signedPhotos.filter((photo): photo is FamilyMemoryPhoto => !!photo)))
     }
     setLoading(false)
   }
