@@ -36,9 +36,9 @@ export default function App() {
   const [photoBusy, setPhotoBusy] = useState<string | null>(null)
   const [photoMessage, setPhotoMessage] = useState('')
   const [selfieFile, setSelfieFile] = useState<File | null>(null)
-  const [familyPhotoFile, setFamilyPhotoFile] = useState<File | null>(null)
+  const [familyPhotoFiles, setFamilyPhotoFiles] = useState<File[]>([])
   const [selfiePreview, setSelfiePreview] = useState('')
-  const [familyPhotoPreview, setFamilyPhotoPreview] = useState('')
+  const [familyPhotoPreviews, setFamilyPhotoPreviews] = useState<string[]>([])
   const [familyMemoryPhotos, setFamilyMemoryPhotos] = useState<FamilyMemoryPhoto[]>([])
   const [flippedMemoryIds, setFlippedMemoryIds] = useState<string[]>([])
   const [uploadingMemories, setUploadingMemories] = useState(false)
@@ -95,15 +95,15 @@ export default function App() {
 
   function startVoting(person: Participant) {
     if (person.has_voted) return
-    setSelected(person); setSelections({}); setMessage(''); setSelfieFile(null); setFamilyPhotoFile(null); setSelfiePreview(person.selfie_photo_url || ''); setFamilyPhotoPreview(''); setPage('memories')
+    setSelected(person); setSelections({}); setMessage(''); setSelfieFile(null); setFamilyPhotoFiles([]); setSelfiePreview(person.selfie_photo_url || ''); setFamilyPhotoPreviews([]); setPage('memories')
   }
 
 
   async function uploadVotingPhotos() {
     if (!selected) return
     if (!selfieFile && !selected.selfie_photo_url) { setMessage('Agrega una foto tuya para que aparezca en la boleta.'); return }
-    if (!familyPhotoFile && !selected.favorite_family_photo_url) { setMessage('Agrega tu foto familiar favorita para el recuerdo de la ceremonia.'); return }
-    for (const file of [selfieFile, familyPhotoFile]) {
+    if (!familyPhotoFiles.length && !selected.favorite_family_photo_url) { setMessage('Agrega al menos una foto familiar para el recuerdo de la ceremonia.'); return }
+    for (const file of [selfieFile, ...familyPhotoFiles]) {
       if (file && (!file.type.startsWith('image/') || file.size > 8 * 1024 * 1024)) { setMessage('Usa imágenes de máximo 8 MB cada una.'); return }
     }
     setUploadingMemories(true); setMessage('')
@@ -116,12 +116,18 @@ export default function App() {
       if (error) { setMessage('No se pudo subir tu foto: ' + error.message); setUploadingMemories(false); return }
       selfieUrl = supabase.storage.from('participant-photos').getPublicUrl(path).data.publicUrl
     }
-    if (familyPhotoFile) {
-      const ext = familyPhotoFile.name.split('.').pop()?.toLowerCase() || 'jpg'
-      const path = selected.id + '-family.' + ext
-      const { error } = await supabase.storage.from('family-memories').upload(path, familyPhotoFile, { upsert:true, cacheControl:'3600', contentType:familyPhotoFile.type })
-      if (error) { setMessage('No se pudo guardar la foto familiar. Ejecuta el SQL de recuerdos en Supabase. ' + error.message); setUploadingMemories(false); return }
-      familyPath = path
+    const newMemoryRows: {participant_id:string;storage_path:string}[] = []
+    for (const [index,file] of familyPhotoFiles.entries()) {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+      const path = selected.id + '-family-' + Date.now() + '-' + index + '.' + ext
+      const { error } = await supabase.storage.from('family-memories').upload(path, file, { upsert:false, cacheControl:'3600', contentType:file.type })
+      if (error) { setMessage('No se pudo guardar una foto familiar. ' + error.message); setUploadingMemories(false); return }
+      newMemoryRows.push({participant_id:selected.id,storage_path:path})
+      if (!familyPath) familyPath = path
+    }
+    if (newMemoryRows.length) {
+      const { error } = await supabase.from('family_memory_photos').insert(newMemoryRows)
+      if (error) { setMessage('No se pudieron registrar las fotos. Ejecuta el SQL actualizado de recuerdos. ' + error.message); setUploadingMemories(false); return }
     }
     const { error } = await supabase.from('participants').update({ selfie_photo_url:selfieUrl, favorite_family_photo_url:familyPath }).eq('id',selected.id)
     if (error) { setMessage('Las fotos se subieron, pero falta actualizar la base de datos. Ejecuta el SQL de recuerdos. ' + error.message); setUploadingMemories(false); return }
