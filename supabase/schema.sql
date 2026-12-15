@@ -194,7 +194,15 @@ insert into public.categories(name,description,group_type,sort_order) values
 ('El más preguntón','¿Quién siempre tiene mil preguntas?','child',14),
 ('La frase del año','¿Quién dijo la frase más memorable?','mixed',15),
 ('Momento más memorable','¿Quién protagonizó uno de los momentos del año?','mixed',16),
-('La Piña de Oro','¿Quién merece el máximo reconocimiento familiar?','mixed',17)
+('La Piña de Oro','¿Quién merece el máximo reconocimiento familiar?','mixed',17),
+('El/la más tecnológico/a','¿Quién siempre sabe cómo arreglar, configurar o usar cualquier aparato?','adult',18),
+('El/la más fashion','¿Quién siempre tiene el mejor estilo y look?','mixed',19),
+('El/la más dormilón/a','¿Quién podría quedarse dormido/a en cualquier lugar?','mixed',20),
+('El/la más intenso/a en los juegos','¿Quién se toma la competencia más en serio?','mixed',21),
+('El/la más fotogénico/a','¿Quién siempre sale increíble en las fotos?','mixed',22),
+('El/la que siempre tiene un plan','¿Quién siempre organiza, resuelve o propone qué hacer?','adult',23),
+('El/la más ingenioso/a','¿Quién tiene las ideas y ocurrencias más creativas?','child',24),
+('El/la más servicial','¿Quién siempre está dispuesto/a a ayudar a los demás?','mixed',25)
 on conflict (name) do nothing;
 
 -- Después de crear tu usuario en Authentication > Users, copia su UUID y ejecuta:
