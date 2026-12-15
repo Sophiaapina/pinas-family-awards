@@ -118,6 +118,16 @@ export default function App() {
     return result
   }, [categories, participants, adminVotes])
 
+  useEffect(() => {
+    if (!ceremonyFullscreen || !envelopeOpen || presentationIndex < 1) return
+    const category = categories[presentationIndex - 1]
+    const winner = category ? ceremonyWinners[category.id] : null
+    if (!winner?.person.selfie_photo_url || !winner.person.photo_url) return
+    setWinnerPhotoFlipped(false)
+    const timer = window.setTimeout(() => { setWinnerPhotoFlipped(true); playCeremonySound('chime') }, 3000)
+    return () => window.clearTimeout(timer)
+  }, [ceremonyFullscreen, envelopeOpen, presentationIndex, categories, ceremonyWinners])
+
   const grouped = useMemo(() => familyOrder.map(f=>({
     key:f, title:familyNames[f], people:participants.filter(p=>p.family===f)
   })).filter(g=>g.people.length), [participants])
@@ -138,8 +148,8 @@ export default function App() {
     let familyPath = selected.favorite_family_photo_url || null
     if (selfieFile) {
       const ext = selfieFile.name.split('.').pop()?.toLowerCase() || 'jpg'
-      const path = selected.id + '-selfie.' + ext
-      const { error } = await supabase.storage.from('participant-photos').upload(path, selfieFile, { upsert:true, cacheControl:'3600', contentType:selfieFile.type })
+      const path = selected.id + '-selfie-' + Date.now() + '.' + ext
+      const { error } = await supabase.storage.from('participant-photos').upload(path, selfieFile, { upsert:false, cacheControl:'0', contentType:selfieFile.type })
       if (error) { setMessage('No se pudo subir tu foto: ' + error.message); setUploadingMemories(false); return }
       selfieUrl = supabase.storage.from('participant-photos').getPublicUrl(path).data.publicUrl
     }
@@ -196,13 +206,13 @@ export default function App() {
     if (file.size > 8 * 1024 * 1024) { setPhotoMessage('La foto debe pesar menos de 8 MB.'); return }
     setPhotoBusy(person.id); setPhotoMessage('')
     const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg'
-    const path = person.id + '.' + extension
-    const { error: uploadError } = await supabase.storage.from('participant-photos').upload(path, file, { upsert: true, cacheControl: '3600', contentType: file.type })
+    const path = person.id + '-' + Date.now() + '.' + extension
+    const { error: uploadError } = await supabase.storage.from('participant-photos').upload(path, file, { upsert: false, cacheControl: '0', contentType: file.type })
     if (uploadError) { setPhotoMessage('No se pudo subir la foto: ' + uploadError.message); setPhotoBusy(null); return }
     const { data } = supabase.storage.from('participant-photos').getPublicUrl(path)
     const { error: updateError } = await supabase.from('participants').update({ photo_url: data.publicUrl }).eq('id', person.id)
     if (updateError) setPhotoMessage('La foto se subió, pero no se pudo asociar al participante: ' + updateError.message)
-    else { setParticipants(current => current.map(p => p.id === person.id ? { ...p, photo_url: data.publicUrl } : p)); setPhotoMessage('Foto actualizada para ' + person.name + '.') }
+    else { setParticipants(current => current.map(p => p.id === person.id ? { ...p, photo_url: data.publicUrl } : p)); await loadData(); setPhotoMessage('Foto actualizada y sincronizada para ' + person.name + '.') }
     setPhotoBusy(null)
   }
   async function loadAdminVotes() {
@@ -442,7 +452,7 @@ export default function App() {
             })() : <div className="grand-finale"><div className="confetti-burst">{Array.from({length:42},(_,i)=><i key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i%10)*.12}s`}}/>)}</div><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h2>¡Y estos son<br/><em>nuestros ganadores!</em></h2><div className="final-winners">{categories.map(cat=>{const winner=ceremonyWinners[cat.id];return winner?<div className="final-winner" key={cat.id}>{winner.person.photo_url?<img src={winner.person.photo_url} alt=""/>:<span className="final-initial">{winner.person.name.slice(0,1)}</span>}<div><small>{cat.name}</small><b>{winner.person.name}</b></div><strong>{winner.total}</strong></div>:null})}</div><p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div>}
             <div className="winner-controls">
               <p className="privacy-note">La gala ahora se controla manualmente: tú decides cuándo revelar cada premio.</p>
-              <button className="primary-button" onClick={()=>{setAutoPlayCeremony(false);setPresentationIndex(1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);setCeremonyFullscreen(true);playCeremonySound('start');if(document.documentElement.requestFullscreen){void document.documentElement.requestFullscreen().catch(()=>{})}}}>
+              <button className="primary-button" onClick={()=>{setAutoPlayCeremony(false);setPresentationIndex(0);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);setCeremonyFullscreen(true);startCeremonyMusic();playCeremonySound('start');if(document.documentElement.requestFullscreen){void document.documentElement.requestFullscreen().catch(()=>{})}}}>
                 <Play size={17}/> Iniciar gala a pantalla completa <span>→</span>
               </button>
               <button className="save-later-button" onClick={()=>{setPresentationIndex(-1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);setCeremonyFullscreen(false);setAutoPlayCeremony(false);stopCeremonyMusic()}}>Reiniciar presentación</button>
@@ -456,7 +466,11 @@ export default function App() {
     {adminSession && ceremonyFullscreen && <section className="award-cinema" role="dialog" aria-modal="true" aria-label="Presentación de premios">
       <div className="award-cinema-stars" aria-hidden="true"/>
       <header className="award-cinema-top"><span>🍍 THE PIÑAS FAMILY AWARDS</span><span>2026 · NAVIDAD PIÑA</span></header>
-      {presentationIndex <= categories.length ? (() => {
+      {presentationIndex === 0 ? <div className="award-memory-opening">
+        <p className="award-cinema-kicker">ANTES DE LOS PREMIOS…</p><h1>Una familia, mil recuerdos</h1><p className="award-memory-subtitle">Navidad Piña · 2026</p>
+        {familyMemoryPhotos.length ? <div className="award-memory-grid">{familyMemoryPhotos.map((photo,index)=><figure key={photo.id} style={{animationDelay:String(Math.min(index,24)*.2)+'s'}}><img src={photo.url} alt={"Recuerdo familiar de "+photo.name}/><figcaption>{photo.name}</figcaption></figure>)}</div> : <p className="award-memory-empty">Los recuerdos de nuestra familia aparecerán aquí cuando todos compartan sus fotos.</p>}
+        <p className="award-memory-closing">Una familia. Muchas personalidades. Cero humildad.</p>
+      </div> : presentationIndex <= categories.length ? (() => {
         const cat = categories[presentationIndex-1]
         const winner = cat ? ceremonyWinners[cat.id] : null
         const person = winner?.person
@@ -468,17 +482,20 @@ export default function App() {
           <div className="award-cinema-rule"><span>✦</span></div>
           <h1 className="award-cinema-category">{cat?.name || 'Premio especial'}</h1>
           {!envelopeOpen ? <div className="award-suspense">
-            <div className="award-suspense-seal">✦</div><p>Y EL PREMIO ES PARA…</p><h2>¿Quién será la estrella?</h2>
-            <button className="award-reveal-button" onClick={()=>{setEnvelopeOpen(true);playCeremonySound('reveal')}}>REVELAR GANADOR <span>✦</span></button>
+            <p>Y EL PREMIO ES PARA…</p><h2>¿Quién será la estrella?</h2>
+            <button className="award-envelope" onClick={()=>{setEnvelopeOpen(true);setWinnerPhotoFlipped(false);playCeremonySound('reveal')}} aria-label="Abrir sobre y revelar ganador">
+              <span className="award-envelope-seal">✦</span><b>ABRIR SOBRE</b><small>THE PIÑAS AWARDS</small>
+            </button>
           </div> : winner ? <div className="award-winner-stage">
+            <div className="award-confetti-burst" aria-hidden="true">{Array.from({length:72},(_,i)=><i key={i} style={{left:String((i*37)%100)+'%',top:String((i*17)%28)+'%',animationDelay:String((i%14)*.035)+'s'}}/>)}</div>
             <p className="award-winner-intro">EL PREMIO ES PARA</p>
             <button className="award-winner-photo" onClick={()=>{if(secondPhoto){setWinnerPhotoFlipped(v=>!v);playCeremonySound('chime')}}} aria-label={winnerPhotoFlipped?'Ver foto que subió el participante':'Ver retrato oficial'}>
               {shownPhoto ? <img src={shownPhoto} alt={person?.name || 'Ganador'}/> : <span className="award-winner-initial">{person?.name.slice(0,1)}</span>}
               {firstPhoto && secondPhoto && <span className="award-photo-switch">{winnerPhotoFlipped?'FOTO OFICIAL · TU RETRATO':'FOTO DEL PARTICIPANTE · TOCA PARA CAMBIAR'}</span>}
             </button>
             <h2>{person?.name}</h2><p className="award-vote-count">{winner.total} {winner.total===1?'voto':'votos'}</p>
-            {firstPhoto && secondPhoto && <p className="award-photo-hint">Toca la foto para cambiar entre su foto y el retrato oficial.</p>}
-          </div> : <div className="award-suspense"><p>ESTA CATEGORÍA</p><h2>No recibió votos</h2></div>}
+            {firstPhoto && secondPhoto && <p className="award-photo-hint">Primero su foto; en un momento aparecerá el retrato oficial que elegiste.</p>}
+          </div> : <div className="award-winner-stage"><div className="award-confetti-burst" aria-hidden="true">{Array.from({length:72},(_,i)=><i key={i} style={{left:String((i*37)%100)+'%',top:String((i*17)%28)+'%',animationDelay:String((i%14)*.035)+'s'}}/>)}</div><p>ESTA CATEGORÍA</p><h2>No recibió votos</h2></div>}
         </div>
       })() : <div className="award-grand-finale">
         <p className="award-cinema-kicker">THE PIÑAS FAMILY AWARDS · 2026</p><h1>¡Una familia de estrellas!</h1>
@@ -486,10 +503,9 @@ export default function App() {
         <p>Una familia. Muchas personalidades. Cero humildad.</p>
       </div>}
       <footer className="award-cinema-controls">
-        <button disabled={presentationIndex<=1} onClick={()=>{setPresentationIndex(i=>i-1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false)}}>← Anterior</button>
-        {!envelopeOpen && presentationIndex<=categories.length && <button className="award-control-main" onClick={()=>{setEnvelopeOpen(true);playCeremonySound('reveal')}}>Revelar ganador</button>}
-        <button onClick={()=>{setPresentationIndex(i=>i+1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);playCeremonySound('open')}}>{presentationIndex===categories.length?'Ver gran final':'Siguiente categoría →'}</button>
-        <button className="award-exit" onClick={()=>{setCeremonyFullscreen(false);setPresentationIndex(-1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{})}}>Salir de pantalla completa ✕</button>
+        <button disabled={presentationIndex<=0} onClick={()=>{setPresentationIndex(i=>i-1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false)}}>← Anterior</button>
+        {presentationIndex===0 ? <button className="award-control-main" onClick={()=>{setPresentationIndex(1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);playCeremonySound('open')}}>Comenzar los premios →</button> : presentationIndex<=categories.length && envelopeOpen ? <button className="award-control-main" onClick={()=>{setPresentationIndex(i=>i+1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);playCeremonySound('open')}}>{presentationIndex===categories.length?'Ver gran final':'Siguiente categoría →'}</button> : null}
+        <button className="award-exit" onClick={()=>{setCeremonyFullscreen(false);setPresentationIndex(-1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);stopCeremonyMusic();if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{})}}>Salir de pantalla completa ✕</button>
       </footer>
     </section>}
     <footer><span>✦</span> THE PIÑAS FAMILY AWARDS 2026 <span>✦</span></footer>
@@ -498,32 +514,44 @@ export default function App() {
 
 let ceremonyMusicContext: AudioContext | null = null
 let ceremonyMusicMaster: GainNode | null = null
+let ceremonyMusicTimer: number | null = null
 function startCeremonyMusic() {
   try {
     if (ceremonyMusicContext) { if (ceremonyMusicContext.state === 'suspended') void ceremonyMusicContext.resume(); return }
-    const Ctx = window.AudioContext
-    if (!Ctx) return
-    const ctx = new Ctx()
+    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)()
     const master = ctx.createGain()
-    master.gain.setValueAtTime(.0001,ctx.currentTime)
-    master.gain.exponentialRampToValueAtTime(.035,ctx.currentTime+3)
-    master.connect(ctx.destination)
-    ;[110,164.81,220,261.63,329.63].forEach((frequency,index)=>{
-      const oscillator=ctx.createOscillator()
-      const gain=ctx.createGain()
-      oscillator.type=index===1?'triangle':'sine'
-      oscillator.frequency.value=frequency
-      gain.gain.value=index===0?.5:.16
-      oscillator.connect(gain);gain.connect(master);oscillator.start()
-    })
-    ceremonyMusicContext=ctx;ceremonyMusicMaster=master
+    master.gain.setValueAtTime(.0001,ctx.currentTime); master.gain.exponentialRampToValueAtTime(.12,ctx.currentTime+2.8); master.connect(ctx.destination)
+    ceremonyMusicContext=ctx; ceremonyMusicMaster=master
+    const progression=[
+      {pad:[130.81,164.81,196,246.94],melody:[392,493.88,587.33,493.88]},
+      {pad:[110,130.81,164.81,196],melody:[329.63,392,493.88,392]},
+      {pad:[87.31,110,130.81,164.81],melody:[261.63,329.63,392,329.63]},
+      {pad:[98,123.47,146.83,196],melody:[293.66,369.99,440,369.99]}
+    ]
+    let bar=0
+    const playBar=()=>{
+      if(!ceremonyMusicContext || !ceremonyMusicMaster)return
+      const now=ctx.currentTime,chord=progression[bar%progression.length]
+      chord.pad.forEach((frequency,index)=>{
+        const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter()
+        osc.type=index===0?'sine':'triangle';osc.frequency.value=frequency;filter.type='lowpass';filter.frequency.value=850
+        gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(index===0?.035:.014,now+.9);gain.gain.setValueAtTime(index===0?.035:.014,now+3.1);gain.gain.exponentialRampToValueAtTime(.0001,now+3.9)
+        osc.connect(filter);filter.connect(gain);gain.connect(master);osc.start(now);osc.stop(now+4)
+      })
+      chord.melody.forEach((frequency,index)=>{
+        const at=now+index*.78+.25,osc=ctx.createOscillator(),gain=ctx.createGain()
+        osc.type='sine';osc.frequency.value=frequency;gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(.022,at+.045);gain.gain.exponentialRampToValueAtTime(.0001,at+.72)
+        osc.connect(gain);gain.connect(master);osc.start(at);osc.stop(at+.75)
+      })
+      bar++
+    }
+    playBar();ceremonyMusicTimer=window.setInterval(playBar,4000)
   } catch { /* El navegador puede limitar la reproducción automática. */ }
 }
 function stopCeremonyMusic() {
-  if (!ceremonyMusicContext || !ceremonyMusicMaster) return
-  const ctx=ceremonyMusicContext
-  ceremonyMusicMaster.gain.cancelScheduledValues(ctx.currentTime)
-  ceremonyMusicMaster.gain.setTargetAtTime(.0001,ctx.currentTime,.35)
+  if(ceremonyMusicTimer!==null){window.clearInterval(ceremonyMusicTimer);ceremonyMusicTimer=null}
+  if(!ceremonyMusicContext || !ceremonyMusicMaster)return
+  const ctx=ceremonyMusicContext;ceremonyMusicMaster.gain.cancelScheduledValues(ctx.currentTime);ceremonyMusicMaster.gain.setTargetAtTime(.0001,ctx.currentTime,.35)
   window.setTimeout(()=>{void ctx.close();ceremonyMusicContext=null;ceremonyMusicMaster=null},1600)
 }
 
