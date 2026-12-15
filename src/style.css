@@ -445,3 +445,28 @@
 .award-winner-stage{position:relative;isolation:isolate}
 @media(max-width:600px){.award-memory-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:55vh}.award-memory-opening{padding:12px 2px}.award-memory-subtitle{font-size:9px}.award-envelope{width:230px;height:155px}}
 @media(prefers-reduced-motion:reduce){.award-memory-grid figure,.award-envelope,.award-confetti-burst i{animation:none;opacity:1}}
+
+
+/* Apertura oficial y separadores de bloques de premios */
+.award-welcome-opening,.award-section-opening{position:relative;z-index:1;display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;width:min(1000px,100%);min-height:0;margin:auto;padding:24px 12px;text-align:center;overflow:hidden;animation:awardFadeIn 1.2s both}
+.award-welcome-opening h1{position:relative;margin:14px 0;color:#fff0d5;font:500 clamp(42px,9vw,104px)/.98 'Playfair Display',Georgia,serif;letter-spacing:1px;text-shadow:0 8px 38px #000}
+.award-welcome-opening h1 em{color:#e5c77f;font-weight:500}
+.welcome-trophy{position:relative;margin:4px 0 13px;font-size:clamp(48px,8vw,82px);filter:drop-shadow(0 0 28px rgba(225,192,112,.55));animation:trophyEntrance 1.4s cubic-bezier(.16,1,.3,1) both}
+.welcome-overline,.welcome-year{color:#d8b66a;font-size:clamp(9px,1.2vw,13px);letter-spacing:clamp(2px,.6vw,5px)}
+.welcome-divider{display:flex;align-items:center;gap:18px;width:min(360px,70%);margin:17px auto;color:#e8cc88}
+.welcome-divider:before,.welcome-divider:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#d8b66a)}
+.welcome-divider:after{transform:rotate(180deg)}
+.welcome-copy{max-width:570px;margin:22px auto;color:#e2d5bb;font:italic clamp(16px,2vw,21px)/1.7 'Playfair Display',Georgia,serif}
+.welcome-motto{margin:16px 0 0;color:#a99978;font-size:9px;letter-spacing:2px}
+.welcome-light{position:absolute;width:36vw;height:36vw;max-width:480px;max-height:480px;border-radius:50%;background:rgba(216,182,106,.12);filter:blur(75px);pointer-events:none;animation:welcomeGlow 5s ease-in-out infinite alternate}
+.welcome-light-one{left:-20%;top:4%}.welcome-light-two{right:-20%;bottom:2%;animation-delay:-2.5s}
+.award-section-opening{gap:10px}
+.section-opening-icon{display:grid;place-items:center;width:clamp(78px,12vw,120px);height:clamp(78px,12vw,120px);margin:10px 0;border:1px solid rgba(216,182,106,.55);border-radius:50%;background:radial-gradient(circle,rgba(216,182,106,.2),rgba(216,182,106,.025));font-size:clamp(38px,6vw,62px);box-shadow:0 0 55px rgba(216,182,106,.15);animation:awardPulse 2.6s ease-in-out infinite}
+.section-opening-label{margin:0;color:#d8b66a;font-size:10px;letter-spacing:4px}
+.award-section-opening h1{max-width:850px;margin:8px 0;color:#fff0d5;font:500 clamp(36px,7vw,78px)/1.08 'Playfair Display',Georgia,serif}
+.section-opening-subtitle{max-width:650px;color:#d9c9a8;font:italic clamp(16px,2.2vw,22px) 'Playfair Display',Georgia,serif}
+.section-opening-count{margin-top:12px;color:#a9956b;font-size:10px;letter-spacing:1.5px}
+.award-category-description{max-width:700px;margin:14px auto 0;color:#d5c7aa;font:italic clamp(15px,2vw,20px)/1.5 'Playfair Display',Georgia,serif}
+@keyframes trophyEntrance{from{opacity:0;transform:translateY(35px) scale(.55) rotate(-15deg)}70%{opacity:1;transform:translateY(-5px) scale(1.08) rotate(4deg)}to{transform:translateY(0) scale(1)}}
+@keyframes welcomeGlow{from{opacity:.45;transform:scale(.85)}to{opacity:1;transform:scale(1.15)}}
+@media(max-width:600px){.award-welcome-opening{padding:15px 5px}.welcome-copy{font-size:15px}.welcome-motto{font-size:8px;line-height:1.7}.award-section-opening{padding:16px 5px}.section-opening-subtitle{line-height:1.6}}
