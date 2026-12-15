@@ -70,6 +70,14 @@ export default function App() {
 
   useEffect(() => { if (isConfigured) loadData(); else setLoading(false) }, [])
   useEffect(() => { if (adminSession) { loadAdminVotes(); loadCeremonySettings() } }, [adminSession])
+  // Protección: nadie puede entrar a la boleta sin completar primero las dos fotos.
+  useEffect(() => {
+    if (page === 'vote' && selected && (!selected.selfie_photo_url || !selected.favorite_family_photo_url)) {
+      setSelfiePreview(selected.selfie_photo_url || '')
+      setFamilyPhotoPreview('')
+      setPage('memories')
+    }
+  }, [page, selected])
 
   const counts = useMemo(() => ({
     voted: participants.filter(p=>p.has_voted).length,
@@ -113,6 +121,7 @@ export default function App() {
     const { error } = await supabase.from('participants').update({ selfie_photo_url:selfieUrl, favorite_family_photo_url:familyPath }).eq('id',selected.id)
     if (error) { setMessage('Las fotos se subieron, pero falta actualizar la base de datos. Ejecuta el SQL de recuerdos. ' + error.message); setUploadingMemories(false); return }
     setParticipants(current=>current.map(p=>p.id===selected.id?{...p,selfie_photo_url:selfieUrl,favorite_family_photo_url:familyPath}:p))
+    setSelected(current=>current?{...current,selfie_photo_url:selfieUrl,favorite_family_photo_url:familyPath}:current)
     setUploadingMemories(false); setPage('vote')
   }
 
