@@ -518,3 +518,17 @@
 .award-envelope-is-open .award-photo-hint{margin:3px 0;font-size:10px}
 @media(max-height:700px){.award-envelope-is-open .award-winner-photo{width:clamp(105px,19vh,175px);height:clamp(105px,19vh,175px)}.award-cinema-controls{padding-top:5px}.award-cinema-controls button{min-height:40px;padding:8px 13px}}
 @media(max-width:600px){.award-cinema-controls{gap:6px;padding-top:7px}.award-cinema-controls button{min-height:42px;padding:9px 8px}.award-envelope-is-open .award-winner-photo{width:min(35vh,190px);height:min(35vh,190px)}}
+
+
+/* Indicador destacado del avance y cierre de las votaciones */
+.voter-progress-card{position:relative;width:min(530px,100%);margin:18px auto 24px;padding:20px 22px;border:1px solid rgba(216,182,106,.5);border-radius:13px;background:radial-gradient(ellipse at 50% 0,rgba(216,182,106,.16),transparent 72%),linear-gradient(145deg,rgba(37,29,17,.96),rgba(15,14,12,.98));box-shadow:0 12px 38px rgba(0,0,0,.25);text-align:left}
+.voter-progress-top{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#d8b66a;font-size:10px;font-weight:800;letter-spacing:2px}
+.voter-progress-top b{color:#fff0d5;font:500 clamp(29px,6vw,42px)/1 'Playfair Display',Georgia,serif;letter-spacing:0}
+.voter-progress-track{height:11px;margin:15px 0 10px;overflow:hidden;border:1px solid rgba(216,182,106,.18);border-radius:20px;background:#30291e}
+.voter-progress-track span{display:block;height:100%;min-width:0;border-radius:20px;background:linear-gradient(90deg,#9a7132,#e5ca88);box-shadow:0 0 18px rgba(216,182,106,.3);transition:width .6s ease}
+.voter-progress-card>p{margin:0;color:#c8bda8;font-size:11px;text-align:center}
+.voter-progress-card>p strong{color:#fff0d5}
+.voter-deadline{margin:15px -4px -4px;padding:11px 8px;border:1px solid rgba(216,182,106,.3);border-radius:7px;background:rgba(216,182,106,.09);color:#e5ca88;font-size:10px;font-weight:700;letter-spacing:1.1px;text-align:center}
+.voter-deadline strong{color:#fff0d5}
+.home-voter-progress{margin:22px auto 30px}
+@media(max-width:600px){.voter-progress-card{margin:16px auto 21px;padding:17px 15px}.voter-progress-top{font-size:9px;letter-spacing:1.2px}.voter-progress-top b{font-size:34px}.voter-deadline{font-size:9px;letter-spacing:.7px}}
