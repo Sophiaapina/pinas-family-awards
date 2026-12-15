@@ -124,18 +124,24 @@ export default function App() {
     const children = ordered.filter(c=>c.group_type==='child')
     const specials = ordered.filter(c=>c.group_type==='mixed')
     const midpoint = Math.ceil(adults.length/2)
-    const flow: ({type:'section';title:string;subtitle:string;icon:string}|{type:'category';category:Category})[] = []
+    const flow: ({type:'section';title:string;subtitle:string;icon:string}|{type:'category';category:Category}|{type:'memory'})[] = []
+    let awardCount = 0
+    const addCategory = (category:Category) => {
+      flow.push({type:'category',category})
+      awardCount++
+      if (awardCount % 4 === 0 && familyMemoryPhotos.length) flow.push({type:'memory'})
+    }
     const section=(title:string,subtitle:string,icon:string)=>flow.push({type:'section',title,subtitle,icon})
     section('Premios de adultos','Las grandes personalidades de la familia · Primera parte','🥂')
-    adults.slice(0,midpoint).forEach(category=>flow.push({type:'category',category}))
+    adults.slice(0,midpoint).forEach(addCategory)
     section('¡Ahora brillan los niños!','Una pausa para celebrar a las estrellas más pequeñas','⭐')
-    children.forEach(category=>flow.push({type:'category',category}))
+    children.forEach(addCategory)
     section('Regresamos con los adultos','La gala continúa · Segunda parte','🏆')
-    adults.slice(midpoint).forEach(category=>flow.push({type:'category',category}))
+    adults.slice(midpoint).forEach(addCategory)
     section('Premios especiales','Reconocimientos únicos para toda la familia','✨')
-    specials.forEach(category=>flow.push({type:'category',category}))
+    specials.forEach(addCategory)
     return flow
-  },[categories])
+  },[categories,familyMemoryPhotos.length])
   const ceremonyFinalIndex = 2 + ceremonyFlow.length
 
   useEffect(() => {
@@ -497,7 +503,7 @@ export default function App() {
         <p className="welcome-motto">UNA FAMILIA · MUCHAS PERSONALIDADES · CERO HUMILDAD</p>
       </div> : presentationIndex === 1 ? <div className="award-memory-opening">
         <p className="award-cinema-kicker">ANTES DE LOS PREMIOS…</p><h1>Una familia, mil recuerdos</h1><p className="award-memory-subtitle">Navidad Piña · 2026</p>
-        {familyMemoryPhotos.length ? <div className="award-memory-grid">{familyMemoryPhotos.map((photo,index)=><figure key={photo.id} style={{animationDelay:String(Math.min(index,24)*.2)+'s'}}><img src={photo.url} alt={"Recuerdo familiar de "+photo.name}/><figcaption>{photo.name}</figcaption></figure>)}</div> : <p className="award-memory-empty">Los recuerdos de nuestra familia aparecerán aquí cuando todos compartan sus fotos.</p>}
+        {familyMemoryPhotos.length ? <div className="award-memory-grid">{familyMemoryPhotos.slice(0,4).map((photo,index)=><figure key={photo.id} style={{animationDelay:String(index*.35)+'s'}}><img src={photo.url} alt={"Recuerdo familiar de "+photo.name}/><figcaption>{photo.name}</figcaption></figure>)}</div> : <p className="award-memory-empty">Los recuerdos de nuestra familia aparecerán aquí cuando todos compartan sus fotos.</p>}
         <p className="award-memory-closing">Una familia. Muchas personalidades. Cero humildad.</p>
       </div> : presentationIndex < ceremonyFinalIndex ? (() => {
         const item = ceremonyFlow[presentationIndex-2]
@@ -507,6 +513,15 @@ export default function App() {
           <p className="section-opening-subtitle">{item.subtitle}</p>
           <p className="section-opening-count">{ceremonyFlow.slice(0,presentationIndex-2).filter(step=>step.type==='category').length} premios presentados · {ceremonyFlow.filter(step=>step.type==='category').length} en total</p>
         </div>
+        if (item.type === 'memory') {
+          const memoryPage = ceremonyFlow.slice(0,presentationIndex-2).filter(step=>step.type==='memory').length + 1
+          const photos = familyMemoryPhotos.slice(memoryPage*4,(memoryPage+1)*4)
+          return <div className="award-memory-opening" key={presentationIndex}>
+            <p className="award-cinema-kicker">UN RECUERDO ENTRE PREMIOS</p><h1>Y seguimos creando historias</h1><p className="award-memory-subtitle">Nuestra familia · Navidad Piña 2026</p>
+            <div className="award-memory-grid">{photos.map((photo,index)=><figure key={photo.id} style={{animationDelay:String(index*.35)+'s'}}><img src={photo.url} alt={"Recuerdo familiar de "+photo.name}/><figcaption>{photo.name}</figcaption></figure>)}</div>
+            <p className="award-memory-closing">Lo mejor de esta familia es todo lo que vivimos juntos.</p>
+          </div>
+        }
         const cat = item.category
         const winner = ceremonyWinners[cat.id]
         const person = winner?.person
