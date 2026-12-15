@@ -110,6 +110,34 @@ export default function App() {
   }
 
   useEffect(() => { if (isConfigured) loadData(); else setLoading(false) }, [])
+
+  async function refreshFamilyMemoryPhotos() {
+    if (!participants.length) return
+    const { data: rows, error } = await supabase.from('family_memory_photos').select('id,participant_id,storage_path')
+    if (error || !rows) return
+    const signed = await Promise.all(rows.map(async (photo: {id:string;participant_id:string;storage_path:string}) => {
+      const { data } = await supabase.storage.from('family-memories').createSignedUrl(photo.storage_path, 60 * 60 * 6)
+      const owner = participants.find(person => person.id === photo.participant_id)
+      return data?.signedUrl ? { ...photo, name: owner?.name || 'Participante', url: data.signedUrl } : null
+    }))
+    const available = signed.filter((photo): photo is FamilyMemoryPhoto => !!photo)
+    setFamilyMemoryPhotos(current => {
+      const byId = new Map(available.map(photo => [photo.id, photo]))
+      const refreshed = current.filter(photo => byId.has(photo.id)).map(photo => byId.get(photo.id)!)
+      const known = new Set(refreshed.map(photo => photo.id))
+      const added = shuffleFamilyPhotos(available.filter(photo => !known.has(photo.id)))
+      return [...refreshed, ...added]
+    })
+  }
+
+  // Mantiene sincronizados el álbum y la ceremonia si la familia agrega fotos después.
+  useEffect(() => {
+    if (!isConfigured || !participants.length) return
+    const refresh = () => { void refreshFamilyMemoryPhotos() }
+    const timer = window.setInterval(refresh, 30000)
+    window.addEventListener('focus', refresh)
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh) }
+  }, [participants])
   useEffect(() => { if (adminSession) { loadAdminVotes(); loadCeremonySettings() } }, [adminSession])
   useEffect(() => {
     if (!autoPlayCeremony) return
