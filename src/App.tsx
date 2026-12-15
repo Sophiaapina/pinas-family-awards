@@ -79,7 +79,7 @@ export default function App() {
   useEffect(() => {
     if (page === 'vote' && selected && (!selected.selfie_photo_url || !selected.favorite_family_photo_url)) {
       setSelfiePreview(selected.selfie_photo_url || '')
-      setFamilyPhotoPreview('')
+      setFamilyPhotoPreviews([])
       setPage('memories')
     }
   }, [page, selected])
