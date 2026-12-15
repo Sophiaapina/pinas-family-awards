@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2, Film, Play, Save } from 'lucide-react'
 import { isConfigured, supabase } from './supabase'
 
@@ -58,6 +58,12 @@ export default function App() {
   const [adminVotes, setAdminVotes] = useState<AdminVote[]>([])
   const [adminTab, setAdminTab] = useState<AdminTab>('resumen')
   const [copied, setCopied] = useState(false)
+  const [albumCopied, setAlbumCopied] = useState(false)
+  const [albumMusicOn, setAlbumMusicOn] = useState(false)
+  const [albumLightbox, setAlbumLightbox] = useState<FamilyMemoryPhoto | null>(null)
+  const albumAudioRef = useRef<AudioContext | null>(null)
+  const albumMusicTimerRef = useRef<number | null>(null)
+  const isAlbumPage = new URLSearchParams(window.location.search).get('album') === '1'
   const [adminLoading, setAdminLoading] = useState(false)
   const [photoBusy, setPhotoBusy] = useState<string | null>(null)
   const [photoMessage, setPhotoMessage] = useState('')
@@ -337,6 +343,67 @@ export default function App() {
     } catch { return '' }
   }
 
+  async function copyAlbumLink() {
+    const link = window.location.origin + window.location.pathname + '?album=1'
+    try { await navigator.clipboard.writeText(link); setAlbumCopied(true); window.setTimeout(() => setAlbumCopied(false), 2500) }
+    catch { setAdminError('No se pudo copiar automáticamente. Copia el enlace del álbum desde la barra del navegador.') }
+  }
+
+  function startAlbumMusic() {
+    if (albumAudioRef.current) return
+    const AudioContextClass = window.AudioContext || (window as typeof window & {webkitAudioContext?: typeof AudioContext}).webkitAudioContext
+    if (!AudioContextClass) return
+    const context = new AudioContextClass()
+    const master = context.createGain()
+    master.gain.value = 0.035
+    master.connect(context.destination)
+    albumAudioRef.current = context
+    const notes = [261.63,329.63,392,329.63,293.66,349.23,440,349.23,261.63,329.63,392,523.25]
+    let step = 0
+    const play = () => {
+      const oscillator = context.createOscillator()
+      const volume = context.createGain()
+      oscillator.type = 'sine'
+      oscillator.frequency.value = notes[step % notes.length]
+      volume.gain.setValueAtTime(0.0001, context.currentTime)
+      volume.gain.exponentialRampToValueAtTime(0.45, context.currentTime + 0.12)
+      volume.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 1.25)
+      oscillator.connect(volume); volume.connect(master)
+      oscillator.start(); oscillator.stop(context.currentTime + 1.3)
+      step++
+    }
+    play()
+    albumMusicTimerRef.current = window.setInterval(play, 850)
+    setAlbumMusicOn(true)
+  }
+
+  function stopAlbumMusic() {
+    if (albumMusicTimerRef.current !== null) window.clearInterval(albumMusicTimerRef.current)
+    albumMusicTimerRef.current = null
+    if (albumAudioRef.current) void albumAudioRef.current.close()
+    albumAudioRef.current = null
+    setAlbumMusicOn(false)
+  }
+
+  async function downloadAlbumPhoto(photo: FamilyMemoryPhoto) {
+    try {
+      const response = await fetch(photo.url)
+      if (!response.ok) throw new Error('No se pudo descargar')
+      const blob = await response.blob()
+      const objectUrl = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = objectUrl
+      link.download = 'Navidad-Pina-2026-' + photo.name.replace(/[^a-z0-9-]/gi, '-') + '.jpg'
+      document.body.appendChild(link); link.click(); link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500)
+    } catch { window.open(photo.url, '_blank', 'noopener,noreferrer') }
+  }
+
+  useEffect(() => () => {
+    if (albumMusicTimerRef.current !== null) window.clearInterval(albumMusicTimerRef.current)
+    if (albumAudioRef.current) void albumAudioRef.current.close()
+  }, [])
+
   async function copyVotingLink() {
     const link = window.location.origin + window.location.pathname
     try { await navigator.clipboard.writeText(link); setCopied(true); window.setTimeout(() => setCopied(false), 2500) }
@@ -349,6 +416,21 @@ export default function App() {
   }
 
   if (!isConfigured) return <main className="setup-screen"><div className="setup-card"><Pineapple/><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h1>Falta conectar<br/>la base de datos</h1><p>Configura Supabase siguiendo el archivo <code>README.md</code> incluido en este proyecto. Después crea tu archivo <code>.env</code> con la URL y la clave pública de tu proyecto.</p></div></main>
+
+  if (isAlbumPage) return <main className="family-album">
+    <div className="album-glow album-glow-one"/><div className="album-glow album-glow-two"/>
+    <header className="album-header"><div className="album-brand">✦ NAVIDAD PIÑA · 2026 ✦</div><p className="eyebrow">UN RECUERDO PARA SIEMPRE</p><h1>Nuestra familia,<br/><em>nuestros momentos</em></h1><p className="album-intro">Cada fotografía guarda una historia. Gracias por ser parte de la nuestra.</p>
+      <div className="album-actions"><button className="album-music-button" onClick={()=>albumMusicOn?stopAlbumMusic():startAlbumMusic()}>{albumMusicOn?'♫ Silenciar música':'♫ Escuchar música'}</button><span>{familyMemoryPhotos.length} recuerdos compartidos</span></div>
+    </header>
+    {loading ? <div className="album-loading">Preparando nuestros recuerdos…</div> : familyMemoryPhotos.length ? <section className="album-gallery" aria-label="Fotos familiares">
+      {familyMemoryPhotos.map((photo,index)=><article className="album-photo-card" key={photo.id} style={{animationDelay:(index%18)*.07+'s'}}>
+        <button className="album-photo-open" onClick={()=>setAlbumLightbox(photo)} aria-label={'Ver foto de '+photo.name}><img src={photo.url} loading={index>8?'lazy':'eager'} alt={'Recuerdo familiar compartido por '+photo.name}/><span className="album-photo-zoom">Ver foto ↗</span></button>
+        <div className="album-photo-caption"><span>{photo.name}</span><button onClick={()=>downloadAlbumPhoto(photo)} aria-label={'Descargar foto de '+photo.name}>↓ Descargar</button></div>
+      </article>)}
+    </section> : <div className="album-loading">Todavía no hay fotos familiares compartidas.</div>}
+    <footer className="album-footer"><span>✦ THE PIÑAS FAMILY · NAVIDAD 2026 ✦</span><p>Una familia. Muchas personalidades. Cero humildad.</p></footer>
+    {albumLightbox && <div className="album-lightbox" role="dialog" aria-modal="true" onClick={()=>setAlbumLightbox(null)}><button className="album-lightbox-close" onClick={()=>setAlbumLightbox(null)} aria-label="Cerrar">×</button><img src={albumLightbox.url} alt={'Foto de '+albumLightbox.name} onClick={event=>event.stopPropagation()}/><div className="album-lightbox-actions" onClick={event=>event.stopPropagation()}><span>{albumLightbox.name}</span><button onClick={()=>downloadAlbumPhoto(albumLightbox)}>↓ Descargar foto</button></div></div>}
+  </main>
 
   return <main className="app-shell">
     <header className="topbar">
@@ -554,6 +636,11 @@ export default function App() {
           <p>Envía este enlace al grupo familiar. Cada persona entra, elige su nombre y registra su voto. No necesitan cuenta de administrador.</p>
           <div className="share-url">{window.location.origin}{window.location.pathname}</div><p className="privacy-note">El enlace abre primero la invitación de Navidad Piña y después permite entrar a la boleta.</p>
           <button className="primary-button" onClick={copyVotingLink}><Copy size={16}/> {copied?'¡Enlace copiado!':'Copiar enlace para compartir'}</button>
+          <div className="album-share-divider"><span>✦</span></div>
+          <p className="eyebrow">ÁLBUM DE RECUERDOS</p><h3>Comparte todas las fotografías</h3>
+          <p>Cualquier persona que tenga este segundo enlace podrá ver y descargar las fotos familiares, sin iniciar sesión.</p>
+          <div className="share-url">{window.location.origin}{window.location.pathname}?album=1</div>
+          <button className="primary-button album-share-button" onClick={copyAlbumLink}><Copy size={16}/> {albumCopied?'¡Enlace del álbum copiado!':'Copiar enlace del álbum'}</button>
           <p className="privacy-note">Este enlace abre únicamente la votación. Tu panel se abre desde tu enlace privado de administración.</p>
         </div>}
         {adminTab==='ceremonia' && <div className="share-panel ceremony-panel">
