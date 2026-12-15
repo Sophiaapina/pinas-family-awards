@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2, Film, Play, Save } from 'lucide-react'
 import { isConfigured, supabase } from './supabase'
 
-type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean }
+type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean; photo_url?: string | null }
 type Category = { id: string; name: string; description: string; group_type: 'adult' | 'child' | 'mixed'; sort_order: number }
 type Selection = Record<string, string>
 type AdminVote = { category_id: string; candidate_id: string; total: number }
-type AdminTab = 'resumen' | 'resultados' | 'compartir' | 'ceremonia'
+type AdminTab = 'resumen' | 'resultados' | 'participantes' | 'compartir' | 'ceremonia'
 
 const familyOrder = ['Vega', 'Frías', 'Hach', 'Piña 1', 'Ibarra', 'Piña 2']
 const familyNames: Record<string,string> = {
@@ -32,11 +32,14 @@ export default function App() {
   const [adminTab, setAdminTab] = useState<AdminTab>('resumen')
   const [copied, setCopied] = useState(false)
   const [adminLoading, setAdminLoading] = useState(false)
+  const [photoBusy, setPhotoBusy] = useState<string | null>(null)
+  const [photoMessage, setPhotoMessage] = useState('')
+  const [presentationIndex, setPresentationIndex] = useState(-1)
 
   async function loadData() {
     setLoading(true)
     const [p,c] = await Promise.all([
-      supabase.from('participants').select('id,name,family,age_group,has_voted').order('family').order('name'),
+      supabase.from('participants').select('id,name,family,age_group,has_voted,photo_url').order('family').order('name'),
       supabase.from('categories').select('id,name,description,group_type,sort_order').eq('active',true).order('sort_order')
     ])
     if (p.error || c.error) setMessage(p.error?.message || c.error?.message || 'No se pudieron cargar los datos.')
@@ -83,6 +86,21 @@ export default function App() {
     setPage('done')
   }
 
+  async function uploadParticipantPhoto(person: Participant, file?: File) {
+    if (!file) return
+    if (!file.type.startsWith('image/')) { setPhotoMessage('El archivo debe ser una imagen.'); return }
+    if (file.size > 8 * 1024 * 1024) { setPhotoMessage('La foto debe pesar menos de 8 MB.'); return }
+    setPhotoBusy(person.id); setPhotoMessage('')
+    const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+    const path = person.id + '.' + extension
+    const { error: uploadError } = await supabase.storage.from('participant-photos').upload(path, file, { upsert: true, cacheControl: '3600', contentType: file.type })
+    if (uploadError) { setPhotoMessage('No se pudo subir la foto: ' + uploadError.message); setPhotoBusy(null); return }
+    const { data } = supabase.storage.from('participant-photos').getPublicUrl(path)
+    const { error: updateError } = await supabase.from('participants').update({ photo_url: data.publicUrl }).eq('id', person.id)
+    if (updateError) setPhotoMessage('La foto se subió, pero no se pudo asociar al participante: ' + updateError.message)
+    else { setParticipants(current => current.map(p => p.id === person.id ? { ...p, photo_url: data.publicUrl } : p)); setPhotoMessage('Foto actualizada para ' + person.name + '.') }
+    setPhotoBusy(null)
+  }
   async function loadAdminVotes() {
     setAdminLoading(true)
     const { data, error } = await supabase.rpc('get_family_award_results')
@@ -144,7 +162,7 @@ export default function App() {
         {grouped.map(group=><div className="family-card" key={group.key}>
           <div className="family-title"><h3>{group.title}</h3><span>{group.people.filter(p=>p.has_voted).length}/{group.people.length}</span></div>
           <div className="people-grid">{group.people.map(person=><button key={person.id} className={`person ${person.has_voted?'voted':''}`} disabled={person.has_voted} onClick={()=>startVoting(person)}>
-            <span className="avatar">{person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>
+            {person.photo_url ? <img className="avatar person-photo" src={person.photo_url} alt={person.name}/> : <span className="avatar">{person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>}
             <span className="person-name">{person.name}</span>
             <span className="person-status">{person.has_voted?'✓ YA VOTÓ':'SELECCIONAR'}</span>
           </button>)}</div>
@@ -166,6 +184,7 @@ export default function App() {
             <option value="">Selecciona a alguien…</option>
             {candidates.filter(p=>p.id!==selected.id).map(p=><option key={p.id} value={p.id}>{p.name} · {familyNames[p.family]||p.family}</option>)}
           </select>
+          {selections[cat.id] && (()=>{const nominee=participants.find(p=>p.id===selections[cat.id]); return nominee ? <div className="selected-nominee">{nominee.photo_url ? <img src={nominee.photo_url} alt={nominee.name}/> : <span className="avatar">{nominee.name.slice(0,1)}</span>}<span><small>NOMINADO/A</small><b>{nominee.name}</b></span></div> : null})()}
         </div>
       })}
       {message && <div className="notice error"><AlertCircle size={16}/>{message}</div>}
@@ -182,6 +201,7 @@ export default function App() {
         <nav className="admin-menu">
           <button className={adminTab==='resumen'?'active':''} onClick={()=>setAdminTab('resumen')}><ClipboardList size={16}/> Resumen</button>
           <button className={adminTab==='resultados'?'active':''} onClick={()=>setAdminTab('resultados')}><ChartNoAxesCombined size={16}/> Resultados</button>
+          <button className={adminTab==='participantes'?'active':''} onClick={()=>setAdminTab('participantes')}><PartyPopper size={16}/> Fotos</button>
           <button className={adminTab==='compartir'?'active':''} onClick={()=>setAdminTab('compartir')}><Link2 size={16}/> Compartir</button>
           <button className={adminTab==='ceremonia'?'active':''} onClick={()=>setAdminTab('ceremonia')}><Film size={16}/> Ceremonia</button>
         </nav>
@@ -199,9 +219,19 @@ export default function App() {
             const max=tally[0]?.total||0
             return <div className="admin-result-card" key={cat.id}>
               <span className="result-type">{cat.group_type==='adult'?'ADULTOS':cat.group_type==='child'?'NIÑOS':'TODOS'}</span><h3>{cat.name}</h3>
-              {tally.length===0 ? <p>Aún no hay votos.</p> : tally.map((item,index)=><div className="result-row" key={item.person.id}><div className="result-label"><span>{index+1}. {item.person.name}</span><b>{item.total}</b></div><div className="result-track"><span style={{width:`${max?item.total/max*100:0}%`}}/></div></div>)}
+              {tally.length===0 ? <p>Aún no hay votos.</p> : tally.map((item,index)=><div className="result-row" key={item.person.id}><div className="result-label">{item.person.photo_url ? <img className="result-avatar" src={item.person.photo_url} alt={item.person.name}/> : <span className="result-avatar initials">{item.person.name.slice(0,1)}</span>}<span>{index+1}. {item.person.name}</span><b>{item.total}</b></div><div className="result-track"><span style={{width:`${max?item.total/max*100:0}%`}}/></div></div>)}
             </div>
           })}
+        </div>}
+        {adminTab==='participantes' && <div className="admin-results photo-manager">
+          <div className="dashboard-actions"><h2>Retratos de la familia</h2><button onClick={loadData}><RefreshCw size={14}/> Actualizar</button></div>
+          <p className="privacy-note">Sube una foto por persona. Se verá junto a su nombre durante la votación y en la presentación de ganadores.</p>
+          {photoMessage && <div className="notice">{photoMessage}</div>}
+          {grouped.map(g=><div className="admin-family" key={g.key}><h3>{g.title}</h3><div className="photo-grid">{g.people.map(person=><div className="photo-person" key={person.id}>
+            {person.photo_url ? <img src={person.photo_url} alt={person.name}/> : <span className="photo-placeholder">{person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>}
+            <b>{person.name}</b>
+            <label className="photo-upload">{photoBusy===person.id?'Subiendo…':person.photo_url?'Cambiar foto':'Subir foto'}<input type="file" accept="image/png,image/jpeg,image/webp,image/heic" disabled={!!photoBusy} onChange={e=>uploadParticipantPhoto(person,e.target.files?.[0])}/></label>
+          </div>)}</div></div>)}
         </div>}
         {adminTab==='compartir' && <div className="share-panel">
           <div className="lock-icon"><Link2/></div><p className="eyebrow">INVITACIÓN A VOTAR</p><h2>Comparte la boleta familiar</h2>
