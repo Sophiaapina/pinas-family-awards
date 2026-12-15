@@ -587,7 +587,8 @@ export default function App() {
         const shownPhoto = winnerPhotoFlipped && secondPhoto ? secondPhoto : firstPhoto || secondPhoto
         const categoryNumber = ceremonyFlow.slice(0,presentationIndex-2).filter(step=>step.type==='category').length+1
         const categoryTotal = ceremonyFlow.filter(step=>step.type==='category').length
-        return <div className="award-cinema-content" key={cat.id}>
+        return <div className="award-cinema-content award-category-with-memories" key={cat.id}>
+          {familyMemoryPhotos.length > 0 && <div className="award-floating-memories" aria-hidden="true">{familyMemoryPhotos.slice(0,8).map((photo,index)=><figure key={photo.id} className={`floating-memory floating-memory-${index+1}`}><img src={photo.url} alt=""/></figure>)}</div>}
           <p className="award-cinema-kicker">CATEGORÍA {categoryNumber} DE {categoryTotal}</p><div className="award-cinema-rule"><span>✦</span></div>
           <h1 className="award-cinema-category">{cat.name}</h1>
           {cat.description && <p className="award-category-description">{cat.description}</p>}
