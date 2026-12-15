@@ -246,3 +246,24 @@
  .category-info h3{font-size:17px}
  .countdown-grid b{font-size:24px}
 }
+
+/* TARJETAS DE RECUERDOS QUE REVELAN EL RETRATO OFICIAL */
+.ceremony-memory-wrap{width:100%;margin-top:22px}
+.flip-rail{align-items:center}
+.flip-memory-card{position:relative;display:block;flex:0 0 auto;width:100%;padding:0;border:1px solid rgba(216,182,106,.55);border-radius:9px;overflow:hidden;background:#171510;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35);touch-action:manipulation}
+.flip-memory-card img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;transition:opacity .25s,transform .35s}
+.flip-memory-card:active img{transform:scale(.96)}
+.flip-memory-card span{position:absolute;left:0;right:0;bottom:0;padding:6px 3px;background:linear-gradient(transparent,rgba(0,0,0,.9));color:#f4d998;font-size:8px;font-weight:800;letter-spacing:1px;text-align:center}
+.flip-memory-card.is-flipped{border-color:#f2d58d;box-shadow:0 0 0 2px rgba(216,182,106,.22),0 6px 20px rgba(0,0,0,.35)}
+.family-memory-strip{display:flex;gap:9px;overflow-x:auto;padding:13px 2px 5px;scrollbar-width:thin}
+.family-memory-strip img{width:92px;min-width:92px;height:72px;object-fit:cover;border-radius:7px;border:1px solid rgba(216,182,106,.4)}
+.memory-flip-hint{text-align:center;color:#d7c49b;font-size:11px;letter-spacing:.4px;margin:9px auto 0}
+@media(max-width:650px){
+ .flip-rail{flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:none;padding:5px 2px;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+ .flip-memory-card{width:76px;min-width:76px}
+ .flip-memory-card img{height:96px;aspect-ratio:auto}
+ .ceremony-memory-stage .ceremony-video{grid-row:1}
+ .ceremony-memory-stage .flip-rail:first-child{grid-row:2}
+ .ceremony-memory-stage .flip-rail:last-child{grid-row:3}
+ .family-memory-strip img{width:78px;min-width:78px;height:66px}
+}
