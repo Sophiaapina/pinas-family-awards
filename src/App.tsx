@@ -505,7 +505,7 @@ export default function App() {
           <p className="award-cinema-kicker">THE PIÑAS FAMILY AWARDS · 2026</p><div className="section-opening-icon">{item.icon}</div>
           <p className="section-opening-label">LA GALA CONTINÚA</p><h1>{item.title}</h1><div className="welcome-divider"><span>✦</span></div>
           <p className="section-opening-subtitle">{item.subtitle}</p>
-          <p className="section-opening-count">{ceremonyFlow.slice(0,presentationIndex-1).filter(step=>step.type==='category').length} premios presentados · {ceremonyFlow.filter(step=>step.type==='category').length} en total</p>
+          <p className="section-opening-count">{ceremonyFlow.slice(0,presentationIndex-2).filter(step=>step.type==='category').length} premios presentados · {ceremonyFlow.filter(step=>step.type==='category').length} en total</p>
         </div>
         const cat = item.category
         const winner = ceremonyWinners[cat.id]
@@ -513,7 +513,7 @@ export default function App() {
         const firstPhoto = person?.selfie_photo_url
         const secondPhoto = person?.photo_url
         const shownPhoto = winnerPhotoFlipped && secondPhoto ? secondPhoto : firstPhoto || secondPhoto
-        const categoryNumber = ceremonyFlow.slice(0,presentationIndex-1).filter(step=>step.type==='category').length+1
+        const categoryNumber = ceremonyFlow.slice(0,presentationIndex-2).filter(step=>step.type==='category').length+1
         const categoryTotal = ceremonyFlow.filter(step=>step.type==='category').length
         return <div className="award-cinema-content" key={cat.id}>
           <p className="award-cinema-kicker">CATEGORÍA {categoryNumber} DE {categoryTotal}</p><div className="award-cinema-rule"><span>✦</span></div>
