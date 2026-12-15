@@ -36,3 +36,32 @@ drop policy if exists "Family memories can be signed for ceremony" on storage.ob
 create policy "Family memories can be signed for ceremony"
 on storage.objects for select to anon, authenticated
 using (bucket_id = 'family-memories');
+
+
+-- Galería con múltiples recuerdos por participante.
+create table if not exists public.family_memory_photos (
+  id uuid primary key default gen_random_uuid(),
+  participant_id uuid not null references public.participants(id) on delete cascade,
+  storage_path text not null unique,
+  created_at timestamptz not null default now()
+);
+
+alter table public.family_memory_photos enable row level security;
+grant select, insert on public.family_memory_photos to anon, authenticated;
+
+drop policy if exists "Family memories gallery can be viewed" on public.family_memory_photos;
+create policy "Family memories gallery can be viewed"
+on public.family_memory_photos for select to anon, authenticated
+using (true);
+
+drop policy if exists "Family can register memory photos" on public.family_memory_photos;
+create policy "Family can register memory photos"
+on public.family_memory_photos for insert to anon, authenticated
+with check (true);
+
+-- Conserva en la galería las fotos familiares que ya se habían subido antes.
+insert into public.family_memory_photos (participant_id, storage_path)
+select id, favorite_family_photo_url
+from public.participants
+where favorite_family_photo_url is not null
+on conflict (storage_path) do nothing;
