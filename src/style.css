@@ -355,3 +355,48 @@
 .memory-picker-actions .memory-file-picker{flex:1 1 145px;min-width:0;text-align:center;cursor:pointer}
 .memory-picker-actions .memory-camera-picker{background:rgba(212,175,55,.09);border-color:rgba(212,175,55,.45)}
 .memory-selection-count{margin:8px 0;color:#d8b66a;font-size:12px}
+
+
+/* GALA A PANTALLA COMPLETA: CONTROL MANUAL Y REVELACION CON SUSPENSO */
+.award-cinema{position:fixed;z-index:99999;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:auto;min-height:100vh;min-height:100dvh;padding:clamp(15px,3vw,34px);background:radial-gradient(ellipse at 50% 38%,rgba(117,78,25,.25),transparent 42%),radial-gradient(ellipse at 50% 100%,rgba(95,65,24,.16),transparent 48%),#050505;color:#fff0d5}
+.award-cinema:before{content:"";position:absolute;inset:12px;border:1px solid rgba(216,182,106,.22);pointer-events:none}
+.award-cinema-stars{position:absolute;inset:0;pointer-events:none;opacity:.4;background-image:radial-gradient(1px 1px at 12% 22%,#f6dfaa 98%,transparent),radial-gradient(1px 1px at 78% 18%,#f6dfaa 98%,transparent),radial-gradient(2px 2px at 42% 75%,#d8b66a 98%,transparent),radial-gradient(1px 1px at 88% 68%,#f6dfaa 98%,transparent);background-size:310px 260px;animation:awardStarDrift 18s linear infinite}
+.award-cinema-top,.award-cinema-controls,.award-cinema-content,.award-grand-finale{position:relative;z-index:1}
+.award-cinema-top{display:flex;justify-content:space-between;gap:12px;width:min(1100px,100%);color:#c9a85d;font-size:10px;letter-spacing:2px}
+.award-cinema-content{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;width:min(1050px,100%);padding:28px 12px;text-align:center;animation:awardFadeIn 1s both}
+.award-cinema-kicker{color:#d8b66a;font-size:clamp(10px,1.2vw,14px);letter-spacing:clamp(2px,.6vw,6px)}
+.award-cinema-rule{display:flex;align-items:center;gap:20px;width:min(360px,70%);margin:18px auto;color:#e8cc88}
+.award-cinema-rule:before,.award-cinema-rule:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#d8b66a)}
+.award-cinema-rule:after{transform:rotate(180deg)}
+.award-cinema-category{max-width:100%;margin:0;color:#fff0d5;font:500 clamp(40px,8vw,100px)/1.08 'Playfair Display',Georgia,serif;text-shadow:0 8px 35px #000}
+.award-suspense{display:flex;flex-direction:column;align-items:center;margin-top:clamp(25px,7vh,75px);animation:awardFadeIn 1.2s both}
+.award-suspense-seal{display:grid;place-items:center;width:76px;height:76px;border:1px solid #d8b66a;border-radius:50%;color:#f2d99d;font-size:30px;box-shadow:0 0 50px rgba(216,182,106,.18);animation:awardPulse 3s ease-in-out infinite}
+.award-suspense>p,.award-winner-intro{margin:24px 0 9px;color:#d8b66a;font-size:12px;letter-spacing:4px}
+.award-suspense h2{margin:0 0 28px;color:#f9edd5;font:italic clamp(27px,5vw,48px) 'Playfair Display',Georgia,serif}
+.award-reveal-button{min-width:240px;padding:18px 27px;border:1px solid #e2c77e;border-radius:3px;background:linear-gradient(120deg,#9a7132,#e5ca88,#98702f);color:#120e08;font-size:12px;font-weight:900;letter-spacing:2px;cursor:pointer;box-shadow:0 0 40px rgba(216,182,106,.18);transition:transform .25s,box-shadow .25s}
+.award-reveal-button:hover{transform:translateY(-3px);box-shadow:0 0 60px rgba(216,182,106,.35)}
+.award-winner-stage{display:flex;flex-direction:column;align-items:center;animation:awardWinnerReveal 1.15s cubic-bezier(.16,1,.3,1) both}
+.award-winner-photo{position:relative;width:clamp(190px,32vh,350px);height:clamp(190px,32vh,350px);margin:10px auto 18px;padding:0;overflow:hidden;border:3px solid #d8b66a;border-radius:50%;background:#21190e;box-shadow:0 0 0 12px rgba(216,182,106,.07),0 0 85px rgba(216,182,106,.27);cursor:pointer}
+.award-winner-photo img{width:100%;height:100%;object-fit:cover;animation:awardFadeIn .5s both}
+.award-winner-initial{display:grid;place-items:center;width:100%;height:100%;font:100px 'Playfair Display',Georgia,serif;color:#e5ca88}
+.award-photo-switch{position:absolute;inset:auto 0 0;padding:15px 8px 17px;background:linear-gradient(transparent,rgba(0,0,0,.88));color:#f5dfa6;font-size:clamp(8px,1vw,11px);letter-spacing:1px}
+.award-winner-stage h2{margin:5px 0;color:#fff1d6;font:500 clamp(36px,6vw,72px) 'Playfair Display',Georgia,serif}
+.award-vote-count{margin:8px;color:#e3c47b;font-size:13px;letter-spacing:2px}
+.award-photo-hint{color:#a99a7e;font-size:11px}
+.award-cinema-controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;width:min(1100px,100%);padding:15px 0 3px}
+.award-cinema-controls button{min-height:46px;padding:11px 18px;border:1px solid rgba(216,182,106,.45);border-radius:4px;background:rgba(216,182,106,.08);color:#f1dfb5;font-size:11px;letter-spacing:.6px;cursor:pointer}
+.award-cinema-controls button:disabled{opacity:.3;cursor:not-allowed}
+.award-cinema-controls .award-control-main{background:#d8b66a;color:#171108;font-weight:900}
+.award-cinema-controls .award-exit{border-color:rgba(255,255,255,.17);color:#a99f8d}
+.award-grand-finale{width:min(1000px,100%);margin:auto;text-align:center}
+.award-grand-finale h1{margin:18px 0 35px;color:#f5dfac;font:clamp(42px,8vw,90px) 'Playfair Display',Georgia,serif}
+.award-finale-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;text-align:left}
+.award-finale-grid>div{display:flex;flex-direction:column;gap:8px;padding:15px;border:1px solid rgba(216,182,106,.28);background:rgba(255,255,255,.035)}
+.award-finale-grid small{color:#d8b66a;font-size:10px}.award-finale-grid b{color:#fff0d5;font:20px 'Playfair Display',Georgia,serif}
+.award-grand-finale>p:last-child{margin-top:35px;color:#d8b66a;letter-spacing:2px}
+@keyframes awardFadeIn{from{opacity:0;filter:blur(12px);transform:translateY(18px)}to{opacity:1;filter:blur(0);transform:translateY(0)}}
+@keyframes awardWinnerReveal{0%{opacity:0;transform:scale(.75);filter:blur(18px)}70%{opacity:1;transform:scale(1.04);filter:blur(0)}100%{transform:scale(1)}}
+@keyframes awardPulse{0%,100%{box-shadow:0 0 22px rgba(216,182,106,.12)}50%{box-shadow:0 0 65px rgba(216,182,106,.38)}}
+@keyframes awardStarDrift{from{transform:translateY(0)}to{transform:translateY(-35px)}}
+@media(max-width:600px){.award-cinema{padding:17px 13px}.award-cinema-top{font-size:8px;letter-spacing:1px}.award-cinema-content{padding:15px 5px}.award-winner-photo{width:min(64vw,260px);height:min(64vw,260px)}.award-cinema-controls{gap:7px}.award-cinema-controls button{flex:1 1 42%;padding:10px 7px;font-size:10px}.award-cinema-controls .award-exit{flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){.award-cinema-stars,.award-suspense-seal{animation:none}}
