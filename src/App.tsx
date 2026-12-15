@@ -39,6 +39,7 @@ export default function App() {
   const [selfiePreview, setSelfiePreview] = useState('')
   const [familyPhotoPreview, setFamilyPhotoPreview] = useState('')
   const [memoryPhotoUrls, setMemoryPhotoUrls] = useState<string[]>([])
+  const [flippedMemoryIds, setFlippedMemoryIds] = useState<string[]>([])
   const [uploadingMemories, setUploadingMemories] = useState(false)
   const [presentationIndex, setPresentationIndex] = useState(-1)
   const [envelopeOpen, setEnvelopeOpen] = useState(false)
@@ -322,11 +323,15 @@ export default function App() {
           <button className="primary-button" disabled={busy||!ceremonyUrl.trim()} onClick={()=>saveCeremonySettings(false)}><Save size={16}/> Guardar video sin revelar</button>
           <div className="ceremony-status"><span>{ceremonyPublished?'VIDEO LISTO PARA PRESENTAR':'VIDEO GUARDADO EN PRIVADO'}</span><p>{ceremonyPublished?'El video está habilitado en el panel para la ceremonia.':'La familia no verá el video desde el enlace de votación.'}</p></div>
           <button className="primary-button" disabled={busy||!ceremonyUrl.trim()} onClick={()=>saveCeremonySettings(true)}><Play size={16}/> {ceremonyPublished?'Actualizar presentación':'Presentar video'}</button>
-          {ceremonyPublished && videoEmbedUrl(ceremonyUrl) && <div className="ceremony-memory-stage">
-            <div className="memory-rail" aria-label="Recuerdos familiares">{[...memoryPhotoUrls,...memoryPhotoUrls].map((url,i)=><img key={'left'+i} src={url} alt="Recuerdo familiar"/>)}</div>
+          {ceremonyPublished && videoEmbedUrl(ceremonyUrl) && <div className="ceremony-memory-wrap">
+          <div className="ceremony-memory-stage">
+            <div className="memory-rail flip-rail" aria-label="Fotos de los participantes">{[...participants.filter(person=>person.selfie_photo_url || person.photo_url),...participants.filter(person=>person.selfie_photo_url || person.photo_url)].map((person,i)=>{const flipped=flippedMemoryIds.includes(person.id);return <button type="button" key={'left'+i} className={'flip-memory-card '+(flipped?'is-flipped':'')} onClick={()=>setFlippedMemoryIds(current=>current.includes(person.id)?current.filter(id=>id!==person.id):[...current,person.id])} aria-label={flipped?'Mostrar foto que subió '+person.name:'Mostrar foto oficial de '+person.name}><img src={flipped?(person.photo_url||person.selfie_photo_url||''):(person.selfie_photo_url||person.photo_url||'')} alt={flipped?'Foto oficial de '+person.name:'Foto de '+person.name}/><span>{flipped?'FOTO OFICIAL':'SU FOTO'}</span></button>})}</div>
             <div className="ceremony-video"><iframe src={videoEmbedUrl(ceremonyUrl)} title="Video de la ceremonia" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen/></div>
-            <div className="memory-rail reverse" aria-label="Más recuerdos familiares">{[...memoryPhotoUrls].reverse().concat([...memoryPhotoUrls].reverse()).map((url,i)=><img key={'right'+i} src={url} alt="Recuerdo familiar"/>)}</div>
-          </div>}
+            <div className="memory-rail flip-rail reverse" aria-label="Fotos oficiales y personales">{[...participants.filter(person=>person.selfie_photo_url || person.photo_url)].reverse().concat([...participants.filter(person=>person.selfie_photo_url || person.photo_url)].reverse()).map((person,i)=>{const flipped=flippedMemoryIds.includes(person.id);return <button type="button" key={'right'+i} className={'flip-memory-card '+(flipped?'is-flipped':'')} onClick={()=>setFlippedMemoryIds(current=>current.includes(person.id)?current.filter(id=>id!==person.id):[...current,person.id])} aria-label={flipped?'Mostrar foto que subió '+person.name:'Mostrar foto oficial de '+person.name}><img src={flipped?(person.photo_url||person.selfie_photo_url||''):(person.selfie_photo_url||person.photo_url||'')} alt={flipped?'Foto oficial de '+person.name:'Foto de '+person.name}/><span>{flipped?'FOTO OFICIAL':'SU FOTO'}</span></button>})}</div>
+          </div>
+          {memoryPhotoUrls.length>0 && <div className="family-memory-strip" aria-label="Fotos familiares compartidas">{[...memoryPhotoUrls,...memoryPhotoUrls].map((url,i)=><img key={'family'+i} src={url} alt="Recuerdo familiar compartido"/>)}</div>}
+          <p className="memory-flip-hint">Toca cada retrato para descubrir la foto oficial que preparó la administradora ✨</p>
+        </div>}
           {ceremonyMessage&&<div className="notice">{ceremonyMessage}</div>}
           <div className="winner-presentation">
             <p className="eyebrow">REVELACIÓN DE GANADORES</p><h3>Y los premios son para…</h3>
