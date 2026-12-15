@@ -271,11 +271,18 @@ export default function App() {
       <p className="intro">Comparte tu foto personal y todas las fotos familiares que quieras para hacer esta gala todavía más especial. Tu foto personal aparecerá junto a tu nombre cuando la familia elija sus nominados. Tu foto familiar se reservará para el montaje privado de recuerdos.</p>
       <div className="memory-upload-grid">
         <div className="memory-upload-card"><span className="memory-upload-icon">♡</span><h3>Tus fotos familiares favoritas</h3><p>Puedes elegir varias. Se mostrarán juntas en el montaje de recuerdos de la ceremonia.</p>
-          <label className="memory-file-picker">{familyPhotoFiles.length?familyPhotoFiles.length+' fotos seleccionadas':'Elegir fotos familiares'}<input type="file" accept="image/*" capture="environment" multiple onChange={e=>{const files=Array.from(e.target.files||[]);setFamilyPhotoFiles(files);setFamilyPhotoPreviews(files.map(file=>URL.createObjectURL(file)))}}/></label>
+          <div className="memory-picker-actions">
+            <label className="memory-file-picker">Elegir de mi galería<input type="file" accept="image/*" multiple onChange={e=>{const files=Array.from(e.target.files||[]);if(files.length){setFamilyPhotoFiles(current=>[...current,...files]);setFamilyPhotoPreviews(current=>[...current,...files.map(file=>URL.createObjectURL(file))])}e.currentTarget.value=''}}/></label>
+            <label className="memory-file-picker memory-camera-picker">Tomar foto ahora<input type="file" accept="image/*" capture="environment" onChange={e=>{const file=e.target.files?.[0];if(file){setFamilyPhotoFiles(current=>[...current,file]);setFamilyPhotoPreviews(current=>[...current,URL.createObjectURL(file)])}e.currentTarget.value=''}}/></label>
+          </div>
+          {familyPhotoFiles.length>0 && <p className="memory-selection-count">{familyPhotoFiles.length} {familyPhotoFiles.length===1?'foto seleccionada':'fotos seleccionadas'}</p>}
           {familyPhotoPreviews.map((url,index)=><img className="memory-preview" key={url} src={url} alt={'Vista previa de foto familiar '+(index+1)}/>)}
         </div>
         <div className="memory-upload-card"><span className="memory-upload-icon">✦</span><h3>Una foto tuya</h3><p>Esta será tu foto de perfil en la boleta para que todos te identifiquen al votar.</p>
-          <label className="memory-file-picker">{selfieFile?'Cambiar foto':selfiePreview?'Foto seleccionada':'Elegir mi foto'}<input type="file" accept="image/*" capture="user" onChange={e=>{const f=e.target.files?.[0]||null;setSelfieFile(f);setSelfiePreview(f?URL.createObjectURL(f):'')}}/></label>
+          <div className="memory-picker-actions">
+            <label className="memory-file-picker">Elegir de mi galería<input type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0]||null;if(f){setSelfieFile(f);setSelfiePreview(URL.createObjectURL(f))}e.currentTarget.value=''}}/></label>
+            <label className="memory-file-picker memory-camera-picker">Tomarme una foto<input type="file" accept="image/*" capture="user" onChange={e=>{const f=e.target.files?.[0]||null;if(f){setSelfieFile(f);setSelfiePreview(URL.createObjectURL(f))}e.currentTarget.value=''}}/></label>
+          </div>
           {selfiePreview && <img className="memory-preview selfie-preview" src={selfiePreview} alt="Vista previa de tu foto"/>}
         </div>
       </div>
