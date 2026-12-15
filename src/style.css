@@ -557,3 +557,20 @@
 .admin-assigned-winner strong{font-size:12px;white-space:nowrap;color:#f1d58b}
 .admin-no-winner{padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04);color:#b7a98a;font-size:12px}
 .result-row-winner{padding:7px;border-radius:9px;background:rgba(212,175,55,.07);outline:1px solid rgba(212,175,55,.22)}
+
+
+/* Subida de fotos y videos directamente desde el álbum familiar */
+.album-upload-panel{max-width:720px;margin:0 auto 22px;padding:20px;border:1px solid rgba(226,194,122,.42);border-radius:14px;background:linear-gradient(145deg,rgba(218,179,100,.11),rgba(255,255,255,.025));box-shadow:0 12px 35px rgba(0,0,0,.2);text-align:left}
+.album-upload-heading{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;text-align:center}
+.album-upload-heading strong{color:#f5dfa9;font:500 22px 'Playfair Display',Georgia,serif}
+.album-upload-heading span,.album-upload-help{color:#b9aa8c;font-size:11px;text-align:center}
+.album-upload-controls{display:flex;gap:10px;align-items:stretch}
+.album-upload-controls select{min-width:0;flex:1;padding:12px;border:1px solid rgba(226,194,122,.38);border-radius:8px;background:#211a10;color:#f8eed9;font:inherit}
+.album-upload-button{display:flex;align-items:center;justify-content:center;min-height:44px;padding:12px 18px;border:1px solid #d8b66a;border-radius:8px;background:linear-gradient(135deg,#d8b66a,#987033);color:#21170b;font-size:12px;font-weight:800;cursor:pointer;text-align:center}
+.album-upload-button.is-busy{opacity:.65;cursor:wait}
+.album-upload-button input{display:none}
+.album-upload-help{margin:10px 0 0}
+.album-upload-message{margin:10px 0 0;color:#f1d58b;font-size:12px;text-align:center}
+.album-photo-open video{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#090807}
+.album-lightbox>video{max-width:min(92vw,1100px);max-height:76vh;border-radius:5px;background:#000}
+@media(max-width:600px){.album-upload-panel{padding:15px 12px}.album-upload-controls{flex-direction:column}.album-upload-controls select,.album-upload-button{width:100%;box-sizing:border-box}.album-upload-heading strong{font-size:19px}}
