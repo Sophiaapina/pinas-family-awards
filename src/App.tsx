@@ -81,7 +81,7 @@ export default function App() {
     const timer = window.setInterval(() => {
       setEnvelopeOpen(false)
       setPresentationIndex(current => {
-        if (current >= categories.length) { setAutoPlayCeremony(false); stopCeremonyMusic(); return current }
+        if (current > categories.length) { setAutoPlayCeremony(false); stopCeremonyMusic(); return current }
         return current + 1
       })
       window.setTimeout(() => { setEnvelopeOpen(true); playCeremonySound('reveal') }, 2100)
@@ -386,8 +386,8 @@ export default function App() {
           {ceremonyMessage&&<div className="notice">{ceremonyMessage}</div>}
           <div className="winner-presentation cinematic-presentation">
             <p className="eyebrow">REVELACIÓN DE GANADORES</p><h3>Y los premios son para…</h3>
-            {presentationIndex < 0 ? <p>Inicia la gala. Cada premio aparecerá dentro de un sobre dorado antes de revelar a la persona ganadora.</p> : presentationIndex < categories.length ? (()=>{
-              const cat = categories[presentationIndex]
+            {presentationIndex < 0 ? <p>Inicia la gala. Primero veremos los recuerdos de la familia; después, cada premio aparecerá dentro de un sobre dorado.</p> : presentationIndex === 0 ? <div className="memory-montage-playback"><p className="eyebrow">ANTES DE LOS PREMIOS…</p><h2>Esto es lo que nos une</h2><p className="montage-subtitle">Nuestra familia · Navidad Piña 2026</p>{familyMemoryPhotos.length ? <div className="memory-cinema-grid">{familyMemoryPhotos.map((photo,i)=><figure key={photo.id} style={{animationDelay:(i%15)*.16+"s"}}><img src={photo.url} alt={"Recuerdo familiar de "+photo.name}/><figcaption>{photo.name}</figcaption></figure>)}</div> : <p className="memory-empty">Los mejores recuerdos todavía están por compartirse.</p>}<p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div> : presentationIndex <= categories.length ? (()=>{
+              const cat = categories[presentationIndex-1]
               const winner = cat ? participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).sort((x,y)=>y.total-x.total)[0] : null
               return <div className="envelope-stage" key={cat?.id || presentationIndex}>
                 <span className="winner-category">{cat?.name || 'Premio especial'}</span>
