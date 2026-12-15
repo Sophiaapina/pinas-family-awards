@@ -344,7 +344,7 @@ export default function App() {
         {grouped.map(group=><div className="family-card" key={group.key}>
           <div className="family-title"><h3>{group.title}</h3><span>{group.people.filter(p=>p.has_voted).length}/{group.people.length}</span></div>
           <div className="people-grid">{group.people.map(person=><button key={person.id} className={`person ${person.has_voted?'voted':''}`} disabled={person.has_voted} onClick={()=>startVoting(person)}>
-            <span className="avatar">{(person.selfie_photo_url || person.photo_url) ? <img src={person.selfie_photo_url || person.photo_url || ""} alt="" onError={e=>{e.currentTarget.style.display="none"}} /> : person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>
+            <span className="avatar">{person.selfie_photo_url ? <img src={person.selfie_photo_url} alt="" onError={e=>{e.currentTarget.style.display="none"}} /> : person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>
             <span className="person-name">{person.name}</span>
             <span className="person-status">{person.has_voted?'✓ YA VOTÓ':'SELECCIONAR'}</span>
           </button>)}</div>
@@ -430,7 +430,7 @@ export default function App() {
                 {candidates.map(person=><option key={person.id} value={person.id}>{person.name} · {familyNames[person.family]||person.family}</option>)}
               </select>
               {selections[cat.id] && (()=>{const nominee=participants.find(person=>person.id===selections[cat.id]);return nominee?<div className="selected-nominee">
-                {nominee.selfie_photo_url?<img src={nominee.selfie_photo_url} alt=""/>:<span className="avatar">{nominee.name.slice(0,1)}</span>}
+                {nominee.selfie_photo_url?<img src={nominee.selfie_photo_url} alt=""/>:<span className="avatar">{nominee.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>}
                 <span><small>TU NOMINADO/A</small><b>{nominee.name}</b></span>
               </div>:null})()}
             </div>
