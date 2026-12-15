@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, Users, Vote, RefreshCw, AlertCircle } from 'lucide-react'
+import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2 } from 'lucide-react'
 import { isConfigured, supabase } from './supabase'
 
 type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean }
 type Category = { id: string; name: string; description: string; group_type: 'adult' | 'child' | 'mixed'; sort_order: number }
 type Selection = Record<string, string>
+type AdminVote = { category_id: string; candidate_id: string }
+type AdminTab = 'resumen' | 'resultados' | 'compartir'
 
 const familyOrder = ['Vega', 'Frías', 'Hach', 'Piña 1', 'Ibarra', 'Piña 2']
 const familyNames: Record<string,string> = {
@@ -25,6 +27,10 @@ export default function App() {
   const [adminPassword, setAdminPassword] = useState('')
   const [adminSession, setAdminSession] = useState(false)
   const [adminError, setAdminError] = useState('')
+  const [adminVotes, setAdminVotes] = useState<AdminVote[]>([])
+  const [adminTab, setAdminTab] = useState<AdminTab>('resumen')
+  const [copied, setCopied] = useState(false)
+  const [adminLoading, setAdminLoading] = useState(false)
 
   async function loadData() {
     setLoading(true)
@@ -75,6 +81,20 @@ export default function App() {
     setPage('done')
   }
 
+  async function loadAdminVotes() {
+    setAdminLoading(true)
+    const { data, error } = await supabase.from('votes').select('category_id,candidate_id')
+    if (error) setAdminError('No se pudieron cargar los resultados: ' + error.message)
+    else setAdminVotes((data || []) as AdminVote[])
+    setAdminLoading(false)
+  }
+
+  async function copyVotingLink() {
+    const link = window.location.origin + window.location.pathname
+    try { await navigator.clipboard.writeText(link); setCopied(true); window.setTimeout(() => setCopied(false), 2500) }
+    catch { setAdminError('No se pudo copiar automáticamente. Copia el enlace de la barra del navegador.') }
+  }
+
   async function adminLogin(e: React.FormEvent) {
     e.preventDefault(); setAdminError(''); setBusy(true)
     const { error } = await supabase.auth.signInWithPassword({email:adminEmail,password:adminPassword})
@@ -82,11 +102,11 @@ export default function App() {
     const { data, error:checkError } = await supabase.rpc('is_family_admin')
     setBusy(false)
     if (checkError || !data) { await supabase.auth.signOut(); setAdminError('Esta cuenta no está autorizada como administradora.'); return }
-    setAdminSession(true); setPage('admin')
+    setAdminSession(true); setAdminTab('resumen'); setPage('admin'); await loadAdminVotes()
   }
 
   async function adminLogout() {
-    await supabase.auth.signOut(); setAdminSession(false); setPage('home')
+    await supabase.auth.signOut(); setAdminSession(false); setAdminVotes([]); setPage('home')
   }
 
   if (!isConfigured) return <main className="setup-screen"><div className="setup-card"><Pineapple/><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h1>Falta conectar<br/>la base de datos</h1><p>Configura Supabase siguiendo el archivo <code>README.md</code> incluido en este proyecto. Después crea tu archivo <code>.env</code> con la URL y la clave pública de tu proyecto.</p></div></main>
@@ -149,12 +169,38 @@ export default function App() {
         {adminError&&<div className="notice error">{adminError}</div>}
         <button className="primary-button" disabled={busy}>{busy?'Ingresando…':'Entrar al panel'} <span>→</span></button>
       </form> : <div className="dashboard">
-        <div className="dashboard-head"><div><p className="eyebrow">PANEL PRIVADO</p><h1>Control de votos</h1></div><button className="logout" onClick={adminLogout}><LogOut size={15}/> Salir</button></div>
-        <div className="stats"><div><strong>{counts.voted}</strong><span>Ya votaron</span></div><div><strong>{counts.pending}</strong><span>Pendientes</span></div><div><strong>30</strong><span>Participantes</span></div></div>
-        <div className="progress-track"><div style={{width:`${participants.length?counts.voted/participants.length*100:0}%`}}/></div>
-        <div className="dashboard-actions"><h2>Participación por familia</h2><button onClick={loadData}><RefreshCw size={14}/> Actualizar</button></div>
-        {grouped.map(g=><div className="admin-family" key={g.key}><h3>{g.title} <small>{g.people.filter(p=>p.has_voted).length}/{g.people.length}</small></h3>{g.people.map(p=><div className="admin-person" key={p.id}><span>{p.name}</span><span className={p.has_voted?'status-done':'status-pending'}>{p.has_voted?'✓ Voto recibido':'Pendiente'}</span></div>)}</div>)}
-        <div className="secret-box"><Trophy size={18}/><span>Los resultados de las categorías siguen ocultos durante la votación.</span></div>
+        <div className="dashboard-head"><div><p className="eyebrow">PANEL PRIVADO</p><h1>Centro de administración</h1></div><button className="logout" onClick={adminLogout}><LogOut size={15}/> Salir</button></div>
+        <nav className="admin-menu">
+          <button className={adminTab==='resumen'?'active':''} onClick={()=>setAdminTab('resumen')}><ClipboardList size={16}/> Resumen</button>
+          <button className={adminTab==='resultados'?'active':''} onClick={()=>setAdminTab('resultados')}><ChartNoAxesCombined size={16}/> Resultados</button>
+          <button className={adminTab==='compartir'?'active':''} onClick={()=>setAdminTab('compartir')}><Link2 size={16}/> Compartir</button>
+        </nav>
+        {adminTab==='resumen' && <>
+          <div className="stats"><div><strong>{counts.voted}</strong><span>Ya votaron</span></div><div><strong>{counts.pending}</strong><span>Pendientes</span></div><div><strong>{participants.length}</strong><span>Participantes</span></div></div>
+          <div className="progress-track"><div style={{width:`${participants.length?counts.voted/participants.length*100:0}%`}}/></div>
+          <div className="dashboard-actions"><h2>Participación por familia</h2><button onClick={async()=>{await loadData();await loadAdminVotes()}}><RefreshCw size={14}/> Actualizar</button></div>
+          {grouped.map(g=><div className="admin-family" key={g.key}><h3>{g.title} <small>{g.people.filter(p=>p.has_voted).length}/{g.people.length}</small></h3>{g.people.map(p=><div className="admin-person" key={p.id}><span>{p.name}</span><span className={p.has_voted?'status-done':'status-pending'}>{p.has_voted?'✓ Voto recibido':'Pendiente'}</span></div>)}</div>)}
+        </>}
+        {adminTab==='resultados' && <div className="admin-results">
+          <div className="dashboard-actions"><h2>Resultados en tiempo real</h2><button onClick={loadAdminVotes}><RefreshCw size={14}/> Actualizar</button></div>
+          <p className="privacy-note">Solo visibles desde esta cuenta administradora. Los votos individuales permanecen anónimos en este resumen.</p>
+          {adminLoading ? <div className="loading">Cargando resultados…</div> : categories.map(cat=>{
+            const tally=participants.map(person=>({person,total:adminVotes.filter(v=>v.category_id===cat.id&&v.candidate_id===person.id).length})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total)
+            const max=tally[0]?.total||0
+            return <div className="admin-result-card" key={cat.id}>
+              <span className="result-type">{cat.group_type==='adult'?'ADULTOS':cat.group_type==='child'?'NIÑOS':'TODOS'}</span><h3>{cat.name}</h3>
+              {tally.length===0 ? <p>Aún no hay votos.</p> : tally.map((item,index)=><div className="result-row" key={item.person.id}><div className="result-label"><span>{index+1}. {item.person.name}</span><b>{item.total}</b></div><div className="result-track"><span style={{width:`${max?item.total/max*100:0}%`}}/></div></div>)}
+            </div>
+          })}
+        </div>}
+        {adminTab==='compartir' && <div className="share-panel">
+          <div className="lock-icon"><Link2/></div><p className="eyebrow">INVITACIÓN A VOTAR</p><h2>Comparte la boleta familiar</h2>
+          <p>Envía este enlace al grupo familiar. Cada persona entra, elige su nombre y registra su voto. No necesitan cuenta de administrador.</p>
+          <div className="share-url">{window.location.origin}{window.location.pathname}</div>
+          <button className="primary-button" onClick={copyVotingLink}><Copy size={16}/> {copied?'¡Enlace copiado!':'Copiar enlace para compartir'}</button>
+          <p className="privacy-note">El enlace abre la página pública de votación. El panel de administración seguirá protegido con contraseña.</p>
+        </div>}
+        {adminError&&<div className="notice error"><AlertCircle size={16}/>{adminError}</div>}
       </div>}
     </section>}
 
