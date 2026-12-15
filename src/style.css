@@ -285,3 +285,29 @@
 .submitted-photos figure img{display:block;width:116px;height:104px;object-fit:cover;border:1px solid rgba(216,182,106,.35);border-radius:8px}
 .submitted-photos figcaption{margin-top:5px;color:#b8ad9a;font-size:9px}
 .submitted-photos .privacy-note{align-self:center}
+
+
+/* INVITACIÓN DIGITAL A LA GALA NAVIDAD PIÑA */
+.invitation-screen{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 125px);max-width:760px;margin:0 auto;padding:48px 22px 42px;overflow:hidden;border:1px solid rgba(216,182,106,.36);border-radius:18px;background:radial-gradient(ellipse at 50% 0,rgba(216,182,106,.15),transparent 55%),linear-gradient(150deg,#17130e,#090909 70%);text-align:center;box-shadow:0 22px 70px rgba(0,0,0,.35)}
+.invitation-glow{position:absolute;z-index:-1;inset:12px;border:1px solid rgba(216,182,106,.15);border-radius:12px;pointer-events:none}
+.invitation-screen>.eyebrow{color:#e6c77d;font-size:10px;letter-spacing:3px}
+.invitation-seal{display:grid;place-items:center;width:48px;height:48px;margin:24px auto;border:1px solid #d8b66a;border-radius:50%;color:#f0d38e;font-size:21px;box-shadow:0 0 30px rgba(216,182,106,.12)}
+.invitation-kicker{color:#c5b38c;font-size:9px;letter-spacing:3px}
+.invitation-screen h1{margin:18px 0 12px;color:#fff0d5;font:500 clamp(36px,8vw,65px)/1.08 'Playfair Display',Georgia,serif;letter-spacing:1px}
+.invitation-screen h1 em{color:#e5ca88;font-weight:500}
+.invitation-rule{display:flex;align-items:center;gap:12px;width:min(300px,80%);margin:20px auto;color:#d8b66a}
+.invitation-rule:before,.invitation-rule:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#d8b66a)}
+.invitation-rule:after{transform:rotate(180deg)}
+.invitation-edition{color:#e6c77d;font-size:10px;letter-spacing:3px}
+.invitation-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(530px,100%);margin:30px 0 23px;padding:19px 8px;border-top:1px solid rgba(216,182,106,.28);border-bottom:1px solid rgba(216,182,106,.28)}
+.invitation-details div{display:flex;flex-direction:column;gap:8px;padding:0 7px;border-right:1px solid rgba(216,182,106,.18)}
+.invitation-details div:last-child{border:0}
+.invitation-details small{color:#c8a95e;font-size:8px;letter-spacing:2px}
+.invitation-details b{color:#fff0d5;font:17px 'Playfair Display',Georgia,serif}
+.invitation-note{max-width:440px;color:#c5bba9;font:italic 16px/1.7 'Playfair Display',Georgia,serif}
+.invitation-dress{margin:22px 0;color:#d8b66a;font-size:9px;letter-spacing:2px}
+.invitation-cta{width:min(330px,100%);justify-content:center;margin-top:12px}
+.invitation-foot{margin:30px 0 0;color:#84765e;font-size:8px;letter-spacing:1.6px}
+.save-later-button{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;margin:12px auto 0;padding:12px 16px;border:1px solid rgba(216,182,106,.28);border-radius:9px;background:transparent;color:#d8c49a;font:inherit;font-size:12px;cursor:pointer}
+.save-later-button:disabled{opacity:.55;cursor:wait}
+@media(max-width:600px){.invitation-screen{min-height:calc(100vh - 105px);padding:36px 17px 30px}.invitation-details{margin:23px 0 18px}.invitation-details b{font-size:14px}.invitation-note{font-size:14px}.invitation-screen h1{font-size:clamp(35px,10vw,51px)}}
