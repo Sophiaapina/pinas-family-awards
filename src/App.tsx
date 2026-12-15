@@ -144,22 +144,78 @@ export default function App() {
 
   const ceremonyWinners = useMemo(() => {
     const result: Record<string, { person: Participant; total: number } | null> = {}
-    const claimed: Record<'adult' | 'child', Set<string>> = { adult: new Set(), child: new Set() }
     const ordered = [...categories].sort((a, b) => a.sort_order - b.sort_order)
-    for (const cat of ordered) {
-      const pool = participants.filter(person => cat.group_type === 'mixed' || person.age_group === cat.group_type)
-      const ranked = pool.map(person => ({
-        person,
-        total: adminVotes.find(vote => vote.category_id === cat.id && vote.candidate_id === person.id)?.total || 0
-      })).sort((a, b) => b.total - a.total || a.person.name.localeCompare(b.person.name, 'es'))
-      if (cat.group_type === 'mixed') result[cat.id] = ranked[0]?.total ? ranked[0] : null
-      else {
-        const group = cat.group_type as 'adult' | 'child'
-        const winner = ranked.find(item => !claimed[group].has(item.person.id)) || null
-        result[cat.id] = winner
-        if (winner) claimed[group].add(winner.person.id)
+    const voteTotal = (categoryId: string, participantId: string) =>
+      adminVotes.find(vote => vote.category_id === categoryId && vote.candidate_id === participantId)?.total || 0
+
+    // Los premios de adultos y niños se asignan en conjunto por grupo:
+    // cada persona puede ganar como máximo una categoría y se maximiza la suma total de votos.
+    const bestAssignment = (group: 'adult' | 'child') => {
+      const groupCategories = ordered.filter(category => category.group_type === group)
+      const people = participants.filter(person => person.age_group === group)
+      if (!groupCategories.length || !people.length) return
+      const rows = groupCategories.length
+      const realColumns = people.length
+      const columns = Math.max(rows, realColumns)
+      const weights = groupCategories.map(category =>
+        Array.from({ length: columns }, (_, index) =>
+          index < realColumns ? voteTotal(category.id, people[index].id) : 0
+        )
+      )
+
+      // Algoritmo húngaro (minimización de costo) sobre votos negativos = máximo global.
+      const u = Array(rows + 1).fill(0)
+      const v = Array(columns + 1).fill(0)
+      const p = Array(columns + 1).fill(0)
+      const way = Array(columns + 1).fill(0)
+      for (let i = 1; i <= rows; i++) {
+        p[0] = i
+        let j0 = 0
+        const minv = Array(columns + 1).fill(Number.POSITIVE_INFINITY)
+        const used = Array(columns + 1).fill(false)
+        do {
+          used[j0] = true
+          const i0 = p[j0]
+          let delta = Number.POSITIVE_INFINITY
+          let j1 = 0
+          for (let j = 1; j <= columns; j++) if (!used[j]) {
+            const cost = -(weights[i0 - 1][j - 1] || 0)
+            const cur = cost - u[i0] - v[j]
+            if (cur < minv[j]) { minv[j] = cur; way[j] = j0 }
+            if (minv[j] < delta) { delta = minv[j]; j1 = j }
+          }
+          for (let j = 0; j <= columns; j++) {
+            if (used[j]) { u[p[j]] += delta; v[j] -= delta }
+            else minv[j] -= delta
+          }
+          j0 = j1
+        } while (p[j0] !== 0)
+        do {
+          const j1 = way[j0]
+          p[j0] = p[j1]
+          j0 = j1
+        } while (j0 !== 0)
       }
+      const assigned = Array(rows).fill(-1)
+      for (let j = 1; j <= columns; j++) if (p[j] > 0) assigned[p[j] - 1] = j - 1
+      groupCategories.forEach((category, index) => {
+        const personIndex = assigned[index]
+        const person = personIndex >= 0 && personIndex < realColumns ? people[personIndex] : null
+        const total = person ? voteTotal(category.id, person.id) : 0
+        result[category.id] = person && total > 0 ? { person, total } : null
+      })
     }
+
+    bestAssignment('adult')
+    bestAssignment('child')
+
+    // Las menciones honoríficas (mixed) son independientes y permiten repetir ganador.
+    ordered.filter(category => category.group_type === 'mixed').forEach(category => {
+      const ranked = participants.map(person => ({
+        person, total: voteTotal(category.id, person.id)
+      })).sort((a, b) => b.total - a.total || a.person.name.localeCompare(b.person.name, 'es'))
+      result[category.id] = ranked[0]?.total ? ranked[0] : null
+    })
     return result
   }, [categories, participants, adminVotes])
 
@@ -638,12 +694,16 @@ export default function App() {
         {adminTab==='resultados' && <div className="admin-results">
           <div className="dashboard-actions"><h2>Resultados en tiempo real</h2><button onClick={loadAdminVotes}><RefreshCw size={14}/> Actualizar</button></div>
           <p className="privacy-note">Solo visibles desde esta cuenta administradora. Los votos individuales permanecen anónimos en este resumen.</p>
+          <div className="global-winner-note"><b>Asignación global de premios</b><span>Se comparan todas las categorías de adultos y niños juntas para maximizar los votos totales sin repetir ganadores. Las menciones honoríficas se calculan aparte y sí permiten repetir.</span></div>
           {adminLoading ? <div className="loading">Cargando resultados…</div> : categories.map(cat=>{
-            const tally=participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total)
+            const eligible=participants.filter(person=>cat.group_type==='mixed'||person.age_group===cat.group_type)
+            const tally=eligible.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total||a.person.name.localeCompare(b.person.name,'es'))
             const max=tally[0]?.total||0
+            const winner=ceremonyWinners[cat.id]
             return <div className="admin-result-card" key={cat.id}>
-              <span className="result-type">{cat.group_type==='adult'?'ADULTOS':cat.group_type==='child'?'NIÑOS':'TODOS'}</span><h3>{cat.name}</h3>
-              {tally.length===0 ? <p>Aún no hay votos.</p> : tally.map((item,index)=><div className="result-row" key={item.person.id}><div className="result-label">{item.person.photo_url ? <img className="result-avatar" src={item.person.photo_url} alt={item.person.name}/> : <span className="result-avatar initials">{item.person.name.slice(0,1)}</span>}<span>{index+1}. {item.person.name}</span><b>{item.total}</b></div><div className="result-track"><span style={{width:`${max?item.total/max*100:0}%`}}/></div></div>)}
+              <span className="result-type">{cat.group_type==='adult'?'ADULTOS':cat.group_type==='child'?'NIÑOS':'MENCIONES HONORÍFICAS'}</span><h3>{cat.name}</h3>
+              {winner ? <div className="admin-assigned-winner"><Trophy size={17}/><span><small>GANADOR/A ASIGNADO/A</small><b>{winner.person.name}</b></span><strong>{winner.total} votos</strong></div> : <p className="admin-no-winner">Aún no hay ganador asignado con votos.</p>}
+              {tally.length===0 ? <p>Aún no hay votos.</p> : tally.map((item,index)=><div className={winner?.person.id===item.person.id?'result-row result-row-winner':'result-row'} key={item.person.id}><div className="result-label">{item.person.photo_url ? <img className="result-avatar" src={item.person.photo_url} alt={item.person.name}/> : <span className="result-avatar initials">{item.person.name.slice(0,1)}</span>}<span>{index+1}. {item.person.name}</span><b>{item.total}</b></div><div className="result-track"><span style={{width:`${max?item.total/max*100:0}%`}}/></div></div>)}
             </div>
           })}
         </div>}
