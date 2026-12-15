@@ -20,6 +20,7 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>([])
   const [selected, setSelected] = useState<Participant | null>(null)
   const [selections, setSelections] = useState<Selection>({})
+  const [currentCategoryIndex, setCurrentCategoryIndex] = useState(0)
   const [page, setPage] = useState<'invitation'|'home'|'memories'|'vote'|'done'|'admin'>(() => new URLSearchParams(window.location.search).get('admin') === '1' ? 'admin' : 'invitation')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -96,13 +97,33 @@ export default function App() {
     pending: participants.filter(p=>!p.has_voted).length
   }), [participants])
 
+  const ceremonyWinners = useMemo(() => {
+    const result: Record<string, { person: Participant; total: number } | null> = {}
+    const claimed: Record<'adult' | 'child', Set<string>> = { adult: new Set(), child: new Set() }
+    const ordered = [...categories].sort((a, b) => a.sort_order - b.sort_order)
+    for (const cat of ordered) {
+      const pool = participants.filter(person => cat.group_type === 'mixed' || person.age_group === cat.group_type)
+      const ranked = pool.map(person => ({
+        person,
+        total: adminVotes.find(vote => vote.category_id === cat.id && vote.candidate_id === person.id)?.total || 0
+      })).sort((a, b) => b.total - a.total || a.person.name.localeCompare(b.person.name, 'es'))
+      if (cat.group_type === 'mixed') result[cat.id] = ranked[0]?.total ? ranked[0] : null
+      else {
+        const winner = ranked.find(item => item.total > 0 && !claimed[cat.group_type].has(item.person.id)) || null
+        result[cat.id] = winner
+        if (winner) claimed[cat.group_type].add(winner.person.id)
+      }
+    }
+    return result
+  }, [categories, participants, adminVotes])
+
   const grouped = useMemo(() => familyOrder.map(f=>({
     key:f, title:familyNames[f], people:participants.filter(p=>p.family===f)
   })).filter(g=>g.people.length), [participants])
 
   function startVoting(person: Participant) {
     if (person.has_voted) return
-    setSelected(person); setSelections({}); setMessage(''); setSelfieFile(null); setFamilyPhotoFiles([]); setSelfiePreview(person.selfie_photo_url || ''); setFamilyPhotoPreviews([]); setPage('memories')
+    setSelected(person); setSelections({}); setCurrentCategoryIndex(0); setMessage(''); setSelfieFile(null); setFamilyPhotoFiles([]); setSelfiePreview(person.selfie_photo_url || ''); setFamilyPhotoPreviews([]); setPage('memories')
   }
 
 
@@ -297,28 +318,43 @@ export default function App() {
     {page==='vote' && selected && <section className="voting-section">
       <button className="back-link" onClick={()=>setPage('home')}>← Volver a participantes</button>
       <p className="eyebrow">BOLETA OFICIAL · VOTO SECRETO</p><h1>Hola, <em>{selected.name}</em></h1>
-      <p className="intro">Tu voto cuenta. Elige una persona por categoría. No puedes elegirte a ti.</p>
+      <p className="intro">Avanza una categoría a la vez. Elige a una persona por premio; no puedes elegirte a ti.</p>
       <div className="voter-pill"><ShieldCheck size={16}/> Votando como {selected.name}</div>
-      {categories.map((cat,i)=>{
-        const candidates=participants.filter(p=>cat.group_type==='mixed'||p.age_group===cat.group_type)
-        return <div className="category-card" key={cat.id}>
-          <div className="category-number">{String(i+1).padStart(2,'0')}</div>
-          <div className="category-info"><span>{cat.group_type==='adult'?'CATEGORÍA ADULTOS':cat.group_type==='child'?'CATEGORÍA NIÑOS':'PREMIO ESPECIAL'}</span><h3>{cat.name}</h3><p>{cat.description}</p></div>
-          <select className="nominee-select" value={selections[cat.id]||''} onChange={e=>setSelections(current=>({...current,[cat.id]:e.target.value}))}>
-            <option value="">Toca para elegir a alguien…</option>
-            {candidates.filter(p=>p.id!==selected.id).map(person=><option key={person.id} value={person.id}>{person.name} · {familyNames[person.family]||person.family}</option>)}
-          </select>
-          {selections[cat.id] && (()=>{const nominee=participants.find(p=>p.id===selections[cat.id]);return nominee?<div className="selected-nominee">
-            {nominee.selfie_photo_url?<img src={nominee.selfie_photo_url} alt=""/>:<span className="avatar">{nominee.name.slice(0,1)}</span>}
-            <span><small>TU NOMINADO/A</small><b>{nominee.name}</b></span>
-          </div>:null})()}
-        </div>
-      })}
-      {message && <div className="notice error"><AlertCircle size={16}/>{message}</div>}
-      <button className="primary-button" disabled={busy||categories.length===0} onClick={submitVote}>{busy?'Enviando voto…':'Enviar mi votación'} <span>→</span></button>
-      <p className="privacy-note">Una vez enviado, tu nombre quedará bloqueado y no podrás volver a votar.</p>
+      {categories.length===0 ? <div className="notice error">No hay categorías activas. El administrador debe configurar la boleta.</div> : (() => {
+        const cat = categories[currentCategoryIndex]
+        if (!cat) return null
+        const candidates = participants.filter(person => (cat.group_type==='mixed' || person.age_group===cat.group_type) && person.id!==selected.id)
+        const answered = categories.filter(category => !!selections[category.id]).length
+        const sectionLabel = cat.group_type==='adult' ? 'PREMIO PARA ADULTOS' : cat.group_type==='child' ? 'PREMIO PARA NIÑOS' : 'PREMIO ESPECIAL · TODA LA FAMILIA'
+        return <>
+          <div className="ballot-progress">
+            <div className="ballot-progress-head"><span>{sectionLabel}</span><b>{currentCategoryIndex+1} de {categories.length}</b></div>
+            <div className="ballot-progress-track"><span style={{width:`${(currentCategoryIndex+1)/categories.length*100}%`}}/></div>
+            <small>{answered} de {categories.length} categorías respondidas</small>
+          </div>
+          <div className="category-card ballot-step-card" key={cat.id}>
+            <div className="category-number">{String(currentCategoryIndex+1).padStart(2,'0')}</div>
+            <div className="category-info"><span>{sectionLabel}</span><h3>{cat.name}</h3><p>{cat.description}</p></div>
+            <select className="nominee-select" value={selections[cat.id]||''} onChange={event=>setSelections(current=>({...current,[cat.id]:event.target.value}))}>
+              <option value="">Toca para elegir a alguien…</option>
+              {candidates.map(person=><option key={person.id} value={person.id}>{person.name} · {familyNames[person.family]||person.family}</option>)}
+            </select>
+            {selections[cat.id] && (()=>{const nominee=participants.find(person=>person.id===selections[cat.id]);return nominee?<div className="selected-nominee">
+              {nominee.selfie_photo_url?<img src={nominee.selfie_photo_url} alt=""/>:<span className="avatar">{nominee.name.slice(0,1)}</span>}
+              <span><small>TU NOMINADO/A</small><b>{nominee.name}</b></span>
+            </div>:null})()}
+          </div>
+          {message && <div className="notice error"><AlertCircle size={16}/>{message}</div>}
+          <div className="ballot-navigation">
+            <button className="ballot-secondary-button" disabled={currentCategoryIndex===0} onClick={()=>{setCurrentCategoryIndex(index=>Math.max(0,index-1));setMessage('')}}>← Anterior</button>
+            {currentCategoryIndex<categories.length-1
+              ? <button className="primary-button ballot-next-button" disabled={!selections[cat.id]} onClick={()=>{setCurrentCategoryIndex(index=>Math.min(categories.length-1,index+1));setMessage('')}}>Siguiente categoría <span>→</span></button>
+              : <button className="primary-button ballot-next-button" disabled={busy||!selections[cat.id]||answered!==categories.length} onClick={submitVote}>{busy?'Enviando voto…':'Enviar mi votación'} <span>✦</span></button>}
+          </div>
+          <p className="privacy-note">Puedes regresar para cambiar tus respuestas. Tu voto se registra hasta presionar “Enviar mi votación” al final.</p>
+        </>
+      })()}
     </section>}
-
     {page==='done' && <section className="done-screen"><div className="done-icon"><PartyPopper size={36}/></div><p className="eyebrow">BOLETA OFICIAL · CONFIRMACIÓN</p><h1>¡Voto<br/><em>registrado!</em></h1><p>Gracias, {selected?.name}. Tus nominaciones quedaron guardadas correctamente.</p><div className="confirmation-ticket"><span>✦ THE PIÑAS FAMILY AWARDS 2026 ✦</span><b>ACCESO A LA GALA</b><small>Tu voto es secreto. Los resultados se revelarán el 25 de diciembre.</small><strong>¡Nos vemos en la alfombra roja!</strong></div><div className="gold-line"/><button className="primary-button" onClick={()=>{setSelected(null);setPage('invitation')}}>Volver a la invitación <span>→</span></button></section>}
 
     {page==='admin' && <section className="admin-section">
@@ -397,12 +433,12 @@ export default function App() {
             <p className="eyebrow">REVELACIÓN DE GANADORES</p><h3>Y los premios son para…</h3>
             {presentationIndex < 0 ? <p>Inicia la gala. Primero veremos los recuerdos de la familia; después, cada premio aparecerá dentro de un sobre dorado.</p> : presentationIndex === 0 ? <div className="memory-montage-playback"><p className="eyebrow">ANTES DE LOS PREMIOS…</p><h2>Esto es lo que nos une</h2><p className="montage-subtitle">Nuestra familia · Navidad Piña 2026</p>{familyMemoryPhotos.length ? <div className="memory-cinema-grid">{familyMemoryPhotos.map((photo,i)=><figure key={photo.id} style={{animationDelay:(i%15)*.16+"s"}}><img src={photo.url} alt={"Recuerdo familiar de "+photo.name}/><figcaption>{photo.name}</figcaption></figure>)}</div> : <p className="memory-empty">Los mejores recuerdos todavía están por compartirse.</p>}<p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div> : presentationIndex <= categories.length ? (()=>{
               const cat = categories[presentationIndex-1]
-              const winner = cat ? participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).sort((x,y)=>y.total-x.total)[0] : null
+              const winner = cat ? ceremonyWinners[cat.id] : null
               return <div className="envelope-stage" key={cat?.id || presentationIndex}>
                 <span className="winner-category">{cat?.name || 'Premio especial'}</span>
                 {!envelopeOpen ? <button className="gold-envelope" onClick={()=>{playCeremonySound('open');setEnvelopeOpen(true)}} aria-label="Abrir sobre del premio"><span className="envelope-seal">✦</span><b>ABRIR SOBRE</b><small>THE PIÑAS ACADEMY</small></button> : winner && winner.total > 0 ? <div className="winner-reveal"><span className="winner-category">Y EL PREMIO ES PARA…</span>{winner.person.photo_url ? <img src={winner.person.photo_url} alt={winner.person.name}/> : <span className="winner-placeholder">{winner.person.name.slice(0,1)}</span>}<h2>{winner.person.name}</h2><p>{winner.total} {winner.total===1?'voto':'votos'}</p></div> : <div className="winner-reveal"><h2>Sin votos todavía</h2><p>Esta categoría no recibió nominaciones.</p></div>}
               </div>
-            })() : <div className="grand-finale"><div className="confetti-burst">{Array.from({length:42},(_,i)=><i key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i%10)*.12}s`}}/>)}</div><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h2>¡Y estos son<br/><em>nuestros ganadores!</em></h2><div className="final-winners">{categories.map(cat=>{const winner=participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).sort((a,b)=>b.total-a.total)[0];return winner&&winner.total>0?<div className="final-winner" key={cat.id}>{winner.person.photo_url?<img src={winner.person.photo_url} alt=""/>:<span className="final-initial">{winner.person.name.slice(0,1)}</span>}<div><small>{cat.name}</small><b>{winner.person.name}</b></div><strong>{winner.total}</strong></div>:null})}</div><p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div>}
+            })() : <div className="grand-finale"><div className="confetti-burst">{Array.from({length:42},(_,i)=><i key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i%10)*.12}s`}}/>)}</div><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h2>¡Y estos son<br/><em>nuestros ganadores!</em></h2><div className="final-winners">{categories.map(cat=>{const winner=ceremonyWinners[cat.id];return winner&&winner.total>0?<div className="final-winner" key={cat.id}>{winner.person.photo_url?<img src={winner.person.photo_url} alt=""/>:<span className="final-initial">{winner.person.name.slice(0,1)}</span>}<div><small>{cat.name}</small><b>{winner.person.name}</b></div><strong>{winner.total}</strong></div>:null})}</div><p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div>}
             <div className="winner-controls">
               <p className="privacy-note">La gala ahora se controla manualmente: tú decides cuándo revelar cada premio.</p>
               <button className="primary-button" onClick={()=>{setAutoPlayCeremony(false);setPresentationIndex(1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);setCeremonyFullscreen(true);playCeremonySound('start');if(document.documentElement.requestFullscreen){void document.documentElement.requestFullscreen().catch(()=>{})}}}>
@@ -421,7 +457,7 @@ export default function App() {
       <header className="award-cinema-top"><span>🍍 THE PIÑAS FAMILY AWARDS</span><span>2026 · NAVIDAD PIÑA</span></header>
       {presentationIndex <= categories.length ? (() => {
         const cat = categories[presentationIndex-1]
-        const winner = cat ? participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).sort((x,y)=>y.total-x.total)[0] : null
+        const winner = cat ? ceremonyWinners[cat.id] : null
         const person = winner?.person
         const firstPhoto = person?.selfie_photo_url
         const secondPhoto = person?.photo_url
@@ -445,7 +481,7 @@ export default function App() {
         </div>
       })() : <div className="award-grand-finale">
         <p className="award-cinema-kicker">THE PIÑAS FAMILY AWARDS · 2026</p><h1>¡Una familia de estrellas!</h1>
-        <div className="award-finale-grid">{categories.map(cat=>{const w=participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).sort((x,y)=>y.total-x.total)[0];return w&&w.total>0?<div key={cat.id}><small>{cat.name}</small><b>{w.person.name}</b></div>:null})}</div>
+        <div className="award-finale-grid">{categories.map(cat=>{const w=ceremonyWinners[cat.id];return w&&w.total>0?<div key={cat.id}><small>{cat.name}</small><b>{w.person.name}</b></div>:null})}</div>
         <p>Una familia. Muchas personalidades. Cero humildad.</p>
       </div>}
       <footer className="award-cinema-controls">
