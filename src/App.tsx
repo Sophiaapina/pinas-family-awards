@@ -97,6 +97,19 @@ export default function App() {
     voted: participants.filter(p=>p.has_voted).length,
     pending: participants.filter(p=>!p.has_voted).length
   }), [participants])
+  const voterPercentage = participants.length ? Math.round((counts.voted / participants.length) * 100) : 0
+
+  useEffect(() => {
+    if (!isConfigured) return
+    const refreshVotes = async () => {
+      const { data, error } = await supabase.from('participants').select('id,has_voted')
+      if (error || !data) return
+      const votedById = new Map(data.map(person => [person.id, person.has_voted]))
+      setParticipants(current => current.map(person => votedById.has(person.id) ? { ...person, has_voted: !!votedById.get(person.id) } : person))
+    }
+    const timer = window.setInterval(refreshVotes, 30000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const ceremonyWinners = useMemo(() => {
     const result: Record<string, { person: Participant; total: number } | null> = {}
@@ -326,6 +339,12 @@ export default function App() {
       <h1>THE PIÑAS<br/><em>FAMILY AWARDS</em></h1><div className="invitation-rule"><span>✦</span></div>
       <p className="invitation-edition">LA GALA FAMILIAR · 2026</p>
       <div className="invitation-details"><div><small>FECHA</small><b>25 de diciembre</b></div><div><small>HORA</small><b>3:00 p. m.</b></div><div><small>LUGAR</small><b>Casa Vegas</b></div></div>
+      <div className="voter-progress-card">
+        <div className="voter-progress-top"><span>AVANCE DE VOTACIONES</span><b>{loading ? '—' : voterPercentage + '%'}</b></div>
+        <div className="voter-progress-track"><span style={{width: voterPercentage + '%'}}/></div>
+        <p>{loading ? 'Consultando votos…' : <><strong>{counts.voted} de {participants.length}</strong> personas ya votaron · <strong>{counts.pending}</strong> pendientes</>}</p>
+        <div className="voter-deadline">⏳ LAS VOTACIONES CIERRAN EL <strong>19 DE DICIEMBRE</strong></div>
+      </div>
       <p className="invitation-note">Una noche para celebrar nuestras historias, nuestras ocurrencias y a las estrellas de esta familia.</p>
       <p className="invitation-dress">NAVIDAD PIÑA · EDICIÓN DE GALA</p>
       <button className="primary-button invitation-cta" onClick={()=>setPage('home')}>Entrar a votar <span>→</span></button>
@@ -337,6 +356,12 @@ export default function App() {
       <p className="eyebrow">UNA FAMILIA · MUCHAS PERSONALIDADES · CERO HUMILDAD</p>
       <h1>La noche de<br/><em>las estrellas</em></h1>
       <p className="intro">Elige tu nombre, vota por tus favoritos y sé parte de una noche inolvidable.</p>
+      <div className="voter-progress-card home-voter-progress">
+        <div className="voter-progress-top"><span>AVANCE DE VOTACIONES</span><b>{loading ? '—' : voterPercentage + '%'}</b></div>
+        <div className="voter-progress-track"><span style={{width: voterPercentage + '%'}}/></div>
+        <p>{loading ? 'Consultando votos…' : <><strong>{counts.voted} de {participants.length}</strong> personas ya votaron · <strong>{counts.pending}</strong> pendientes</>}</p>
+        <div className="voter-deadline">⏳ LAS VOTACIONES CIERRAN EL <strong>19 DE DICIEMBRE</strong></div>
+      </div>
       <div className="countdown-panel"><span className="countdown-label">LA GRAN NOCHE · 25 DICIEMBRE 2026</span><div className="countdown-grid"><div><b>{countdownDays}</b><small>DÍAS</small></div><div><b>{String(countdownHours).padStart(2,'0')}</b><small>HORAS</small></div><div><b>{String(countdownMinutes).padStart(2,'0')}</b><small>MIN</small></div><div><b>{String(countdownSeconds).padStart(2,'0')}</b><small>SEG</small></div></div><span className="countdown-foot">La alfombra roja nos espera</span></div>
       <div className="rule-chips"><span>✦ Adultos con adultos</span><span>✦ Niños con niños</span><span>✦ Sin autovoto</span></div>
       <div className="section-heading"><div><small>PRIMER PASO</small><h2>¿Quién eres?</h2></div><span className="tiny-count">{counts.voted}/30 han votado</span></div>
