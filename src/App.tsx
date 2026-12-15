@@ -320,14 +320,23 @@ export default function App() {
           })}
         </div>}
         {adminTab==='participantes' && <div className="admin-results photo-manager">
-          <div className="dashboard-actions"><h2>Retratos de la familia</h2><button onClick={loadData}><RefreshCw size={14}/> Actualizar</button></div>
-          <p className="privacy-note">Las fotos son privadas para esta sorpresa: solo se muestran en administración y durante la revelación de ganadores.</p>
+          <div className="dashboard-actions"><h2>Fotos de la familia</h2><button onClick={loadData}><RefreshCw size={14}/> Actualizar</button></div>
+          <p className="privacy-note">Las fotos oficiales que subas aquí se usan para la revelación de ganadores. Aquí también puedes revisar las selfies y todas las fotos familiares que comparta cada participante.</p>
           {photoMessage && <div className="notice">{photoMessage}</div>}
           {grouped.map(g=><div className="admin-family" key={g.key}><h3>{g.title}</h3><div className="photo-grid">{g.people.map(person=><div className="photo-person" key={person.id}>
             {person.photo_url ? <img src={person.photo_url} alt={person.name}/> : <span className="photo-placeholder">{person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>}
             <b>{person.name}</b>
             <label className="photo-upload">{photoBusy===person.id?'Subiendo…':person.photo_url?'Cambiar foto':'Subir foto'}<input type="file" accept="image/png,image/jpeg,image/webp,image/heic" disabled={!!photoBusy} onChange={e=>uploadParticipantPhoto(person,e.target.files?.[0])}/></label>
           </div>)}</div></div>)}
+          <div className="submitted-photo-gallery"><h3>Fotos que ha compartido la familia</h3>
+            {participants.map(person=>{const photos=familyMemoryPhotos.filter(photo=>photo.participant_id===person.id);return <div className="submitted-person" key={person.id}>
+              <div className="submitted-person-head">{person.selfie_photo_url?<img src={person.selfie_photo_url} alt=""/>:<span className="photo-placeholder">{person.name.slice(0,1)}</span>}<div><b>{person.name}</b><small>{photos.length} {photos.length===1?'foto familiar':'fotos familiares'}</small></div></div>
+              <div className="submitted-photos">{person.selfie_photo_url&&<figure><img src={person.selfie_photo_url} alt={'Selfie de '+person.name}/><figcaption>Su foto para la boleta</figcaption></figure>}
+                {photos.map(photo=><figure key={photo.id}><img src={photo.url} alt={'Recuerdo familiar de '+person.name}/><figcaption>Foto familiar</figcaption></figure>)}
+                {!person.selfie_photo_url&&!photos.length&&<p className="privacy-note">Aún no ha compartido fotos.</p>}
+              </div>
+            </div>})}
+          </div>
         </div>}
         {adminTab==='compartir' && <div className="share-panel">
           <div className="lock-icon"><Link2/></div><p className="eyebrow">INVITACIÓN A VOTAR</p><h2>Comparte la boleta familiar</h2>
@@ -349,7 +358,7 @@ export default function App() {
             <div className="ceremony-video"><iframe src={videoEmbedUrl(ceremonyUrl)} title="Video de la ceremonia" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen/></div>
             <div className="memory-rail flip-rail reverse" aria-label="Fotos oficiales y personales">{[...participants.filter(person=>person.selfie_photo_url || person.photo_url)].reverse().concat([...participants.filter(person=>person.selfie_photo_url || person.photo_url)].reverse()).map((person,i)=>{const flipped=flippedMemoryIds.includes(person.id);return <button type="button" key={'right'+i} className={'flip-memory-card '+(flipped?'is-flipped':'')} onClick={()=>setFlippedMemoryIds(current=>current.includes(person.id)?current.filter(id=>id!==person.id):[...current,person.id])} aria-label={flipped?'Mostrar foto que subió '+person.name:'Mostrar foto oficial de '+person.name}><img src={flipped?(person.photo_url||person.selfie_photo_url||''):(person.selfie_photo_url||person.photo_url||'')} alt={flipped?'Foto oficial de '+person.name:'Foto de '+person.name}/><span>{flipped?'FOTO OFICIAL':'SU FOTO'}</span></button>})}</div>
           </div>
-          {memoryPhotoUrls.length>0 && <div className="family-memory-strip" aria-label="Fotos familiares compartidas">{[...memoryPhotoUrls,...memoryPhotoUrls].map((url,i)=><img key={'family'+i} src={url} alt="Recuerdo familiar compartido"/>)}</div>}
+          {familyMemoryPhotos.length>0 && <div className="family-memory-strip" aria-label="Fotos familiares compartidas">{[...familyMemoryPhotos,...familyMemoryPhotos].map((photo,i)=><img key={'family'+i} src={photo.url} alt={'Recuerdo familiar de '+photo.name}/>)}</div>}
           <p className="memory-flip-hint">Toca cada retrato para descubrir la foto oficial que preparó la administradora ✨</p>
         </div>}
           {ceremonyMessage&&<div className="notice">{ceremonyMessage}</div>}
