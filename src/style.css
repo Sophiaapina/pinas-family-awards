@@ -311,3 +311,33 @@
 .save-later-button{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;margin:12px auto 0;padding:12px 16px;border:1px solid rgba(216,182,106,.28);border-radius:9px;background:transparent;color:#d8c49a;font:inherit;font-size:12px;cursor:pointer}
 .save-later-button:disabled{opacity:.55;cursor:wait}
 @media(max-width:600px){.invitation-screen{min-height:calc(100vh - 105px);padding:36px 17px 30px}.invitation-details{margin:23px 0 18px}.invitation-details b{font-size:14px}.invitation-note{font-size:14px}.invitation-screen h1{font-size:clamp(35px,10vw,51px)}}
+
+
+/* GALA CINEMATOGRÁFICA INTERACTIVA */
+.ceremony-preflight{position:relative;overflow:hidden;margin:22px 0;padding:clamp(24px,5vw,48px) 20px;border:1px solid rgba(226,196,123,.42);border-radius:18px;background:radial-gradient(ellipse at 50% 0,rgba(227,196,123,.2),transparent 60%),linear-gradient(145deg,#21190e,#080807 72%);text-align:center;box-shadow:0 22px 65px rgba(0,0,0,.38)}
+.ceremony-preflight:before,.ceremony-preflight:after{content:"✦";position:absolute;color:rgba(232,204,143,.28);font-size:90px;animation:cinemaFloat 6s ease-in-out infinite}
+.ceremony-preflight:before{left:7%;top:8%}.ceremony-preflight:after{right:8%;bottom:2%;animation-delay:-3s}
+.ceremony-orb{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 20px;border:1px solid #e4c77e;border-radius:50%;color:#f8dfa0;font-size:25px;box-shadow:0 0 35px rgba(225,192,112,.24);animation:orbPulse 3s ease-in-out infinite}
+.ceremony-preflight h3{margin:12px 0;color:#fff1d6;font:clamp(30px,6vw,48px) 'Playfair Display',Georgia,serif}
+.ceremony-preflight h3 em{color:#e5c77f}.ceremony-preflight>p:not(.eyebrow){max-width:570px;margin:0 auto;color:#c9bda8;font-size:13px;line-height:1.8}
+.ceremony-facts{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:22px}.ceremony-facts span{padding:8px 12px;border:1px solid rgba(225,192,112,.25);border-radius:30px;color:#e8d29d;font-size:10px;letter-spacing:.5px}
+.ceremony-montage{margin:28px 0;padding:24px 15px;border:1px solid rgba(216,182,106,.2);border-radius:15px;background:linear-gradient(150deg,rgba(216,182,106,.07),rgba(0,0,0,.2))}
+.montage-title{text-align:center;color:#f4e5c6;font:25px 'Playfair Display',Georgia,serif}.memory-cinema-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin:20px 0}
+.memory-cinema-grid figure{position:relative;overflow:hidden;margin:0;aspect-ratio:4/5;border:1px solid rgba(216,182,106,.35);border-radius:9px;animation:memoryAppear .8s both;box-shadow:0 8px 22px rgba(0,0,0,.3)}
+.memory-cinema-grid img{width:100%;height:100%;object-fit:cover;transition:transform .7s}.memory-cinema-grid figure:hover img{transform:scale(1.08)}
+.memory-cinema-grid figcaption{position:absolute;inset:auto 0 0;padding:18px 6px 8px;background:linear-gradient(transparent,rgba(0,0,0,.88));color:#fff0d5;font-size:10px;text-align:center}
+.memory-empty{padding:25px;text-align:center;color:#b9aa8d;font-size:12px}
+.official-portraits{display:flex;gap:10px;overflow-x:auto;padding:12px 2px}.official-portraits>div{display:flex;flex:0 0 74px;flex-direction:column;align-items:center;gap:6px}.official-portraits img{width:64px;height:64px;border:2px solid #d8b66a;border-radius:50%;object-fit:cover}.official-portraits span{max-width:74px;color:#d6c7a9;font-size:9px;text-align:center}
+.cinematic-presentation{position:relative;overflow:hidden;padding:clamp(18px,4vw,34px);border:1px solid rgba(216,182,106,.35);border-radius:17px;background:radial-gradient(ellipse at 50% 0,rgba(216,182,106,.14),transparent 65%),#090908;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+.cinematic-presentation>h3{color:#fff0d5;font:clamp(24px,5vw,38px) 'Playfair Display',Georgia,serif}
+.cinematic-award{min-height:330px;display:flex;flex-direction:column;justify-content:center;animation:memoryAppear .7s both}
+.cinematic-award .gold-envelope{animation:envelopeFloat 3.5s ease-in-out infinite}
+.cinematic-award .winner-reveal{animation:winnerCinema 1.2s cubic-bezier(.16,1,.3,1) both}
+.cinematic-award .winner-reveal>img{width:clamp(150px,28vw,220px);height:clamp(150px,28vw,220px);box-shadow:0 0 0 10px rgba(216,182,106,.08),0 0 65px rgba(225,192,112,.35)}
+.sound-button{display:block;width:100%;margin:0 0 10px;padding:12px;border:1px solid rgba(216,182,106,.35);border-radius:9px;background:rgba(216,182,106,.08);color:#e8d29d;font-size:12px;cursor:pointer}
+@keyframes cinemaFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-12px) rotate(12deg)}}
+@keyframes orbPulse{0%,100%{box-shadow:0 0 18px rgba(225,192,112,.12)}50%{box-shadow:0 0 45px rgba(225,192,112,.4)}}
+@keyframes envelopeFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes memoryAppear{from{opacity:0;transform:translateY(18px) scale(.96);filter:blur(5px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes winnerCinema{0%{opacity:0;transform:scale(.8);filter:blur(12px)}65%{opacity:1;transform:scale(1.04);filter:blur(0)}100%{transform:scale(1)}}
+@media(max-width:600px){.memory-cinema-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ceremony-preflight{padding:28px 14px}.ceremony-facts{gap:6px}.ceremony-facts span{font-size:9px}}
