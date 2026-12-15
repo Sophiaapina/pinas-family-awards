@@ -35,6 +35,7 @@ export default function App() {
   const [photoBusy, setPhotoBusy] = useState<string | null>(null)
   const [photoMessage, setPhotoMessage] = useState('')
   const [presentationIndex, setPresentationIndex] = useState(-1)
+  const [presentationIndex, setPresentationIndex] = useState(-1)
 
   async function loadData() {
     setLoading(true)
@@ -249,6 +250,19 @@ export default function App() {
           <button className="primary-button" disabled={busy||!ceremonyUrl.trim()} onClick={()=>saveCeremonySettings(true)}><Play size={16}/> {ceremonyPublished?'Actualizar presentación':'Presentar video'}</button>
           {ceremonyPublished && videoEmbedUrl(ceremonyUrl) && <div className="ceremony-video"><iframe src={videoEmbedUrl(ceremonyUrl)} title="Video de la ceremonia" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen/></div>}
           {ceremonyMessage&&<div className="notice">{ceremonyMessage}</div>}
+          <div className="winner-presentation">
+            <p className="eyebrow">REVELACIÓN DE GANADORES</p><h3>Y los premios son para…</h3>
+            {presentationIndex < 0 ? <p>Inicia la animación para revelar una categoría a la vez, con el retrato de cada ganador.</p> : (()=>{
+              const cat = categories[presentationIndex]
+              const winner = cat ? participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).sort((x,y)=>y.total-x.total)[0] : null
+              return cat && winner && winner.total > 0 ? <div className="winner-reveal" key={cat.id}>
+                <span className="winner-category">{cat.name}</span>
+                {winner.person.photo_url ? <img src={winner.person.photo_url} alt={winner.person.name}/> : <span className="winner-placeholder">{winner.person.name.slice(0,1)}</span>}
+                <h2>{winner.person.name}</h2><p>{winner.total} {winner.total===1?'voto':'votos'}</p>
+              </div> : <div className="winner-reveal"><span className="winner-category">{cat?.name || 'Fin de la gala'}</span><h2>{cat?'Sin votos todavía':'¡Gracias por celebrar!'}</h2></div>
+            })()}
+            <div className="winner-controls"><button className="primary-button" onClick={()=>setPresentationIndex(presentationIndex<0?0:presentationIndex>=categories.length-1?-1:presentationIndex+1)}>{presentationIndex<0?'Iniciar animación':presentationIndex>=categories.length-1?'Reiniciar presentación':'Siguiente premio'} <span>→</span></button></div>
+          </div>
         </div>}
         {adminError&&<div className="notice error"><AlertCircle size={16}/>{adminError}</div>}
       </div>}
