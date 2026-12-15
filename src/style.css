@@ -489,3 +489,17 @@
 .ballot-save-note{display:flex;align-items:center;justify-content:center;gap:7px;margin:13px 0 2px;color:#a9b99a;font-size:11px}
 @keyframes votingStageEnter{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:480px){.voting-stage-tabs{gap:5px}.voting-stage-tab{flex-direction:column;gap:5px;padding:9px 4px}.voting-stage-tab small{font-size:9px}.voting-section-intro{min-height:340px;padding:28px 18px}}
+
+
+/* Fotos familiares flotando a los lados durante cada categoría de la gala */
+.award-category-with-memories{isolation:isolate}
+.award-floating-memories{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:visible}
+.floating-memory{position:absolute;width:clamp(82px,11vw,148px);aspect-ratio:4/5;margin:0;padding:5px;border:1px solid rgba(230,199,127,.62);border-radius:9px;background:rgba(18,14,9,.72);box-shadow:0 12px 38px rgba(0,0,0,.48),0 0 25px rgba(216,182,106,.12);opacity:0;animation:familyPhotoFloat 7s ease-in-out infinite}
+.floating-memory img{display:block;width:100%;height:100%;border-radius:5px;object-fit:cover}
+.floating-memory-1{left:1%;top:12%;animation-delay:-1s}.floating-memory-2{right:1%;top:7%;animation-delay:-3.1s}
+.floating-memory-3{left:5%;bottom:8%;animation-delay:-4.7s}.floating-memory-4{right:5%;bottom:10%;animation-delay:-2.2s}
+.floating-memory-5{left:16%;top:2%;width:clamp(58px,7vw,96px);animation-delay:-5.3s}.floating-memory-6{right:16%;top:3%;width:clamp(58px,7vw,96px);animation-delay:-.5s}
+.floating-memory-7{left:17%;bottom:1%;width:clamp(58px,7vw,96px);animation-delay:-3.8s}.floating-memory-8{right:17%;bottom:1%;width:clamp(58px,7vw,96px);animation-delay:-1.8s}
+@keyframes familyPhotoFloat{0%{opacity:0;transform:translateY(18px) rotate(-7deg) scale(.88)}12%{opacity:.78}50%{opacity:.9;transform:translateY(-13px) rotate(4deg) scale(1)}88%{opacity:.78}100%{opacity:0;transform:translateY(-28px) rotate(-4deg) scale(.94)}}
+@media(max-width:700px){.floating-memory{width:clamp(52px,16vw,82px);padding:3px}.floating-memory-5,.floating-memory-6,.floating-memory-7,.floating-memory-8{display:none}.floating-memory-1{left:-5%;top:8%}.floating-memory-2{right:-5%;top:8%}.floating-memory-3{left:-3%;bottom:5%}.floating-memory-4{right:-3%;bottom:5%}.award-category-with-memories{padding-left:28px;padding-right:28px}}
+@media(prefers-reduced-motion:reduce){.floating-memory{animation:none;opacity:.55}}
