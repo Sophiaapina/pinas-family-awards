@@ -349,3 +349,9 @@
 .memory-montage-playback .memory-cinema-grid{grid-template-columns:repeat(auto-fill,minmax(105px,1fr));max-height:48vh;overflow:hidden}
 .memory-montage-playback .memory-cinema-grid figure{animation:memoryAppear 1s both,photoDrift 7s ease-in-out infinite alternate}
 @keyframes photoDrift{from{transform:translateY(5px) scale(.98)}to{transform:translateY(-5px) scale(1.015)}}
+
+
+.memory-picker-actions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
+.memory-picker-actions .memory-file-picker{flex:1 1 145px;min-width:0;text-align:center;cursor:pointer}
+.memory-picker-actions .memory-camera-picker{background:rgba(212,175,55,.09);border-color:rgba(212,175,55,.45)}
+.memory-selection-count{margin:8px 0;color:#d8b66a;font-size:12px}
