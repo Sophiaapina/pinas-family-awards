@@ -400,3 +400,19 @@
 @keyframes awardStarDrift{from{transform:translateY(0)}to{transform:translateY(-35px)}}
 @media(max-width:600px){.award-cinema{padding:17px 13px}.award-cinema-top{font-size:8px;letter-spacing:1px}.award-cinema-content{padding:15px 5px}.award-winner-photo{width:min(64vw,260px);height:min(64vw,260px)}.award-cinema-controls{gap:7px}.award-cinema-controls button{flex:1 1 42%;padding:10px 7px;font-size:10px}.award-cinema-controls .award-exit{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){.award-cinema-stars,.award-suspense-seal{animation:none}}
+
+
+/* Boleta guiada: una categoría por pantalla */
+.ballot-progress{margin:22px 0 16px;padding:15px 17px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.035)}
+.ballot-progress-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--gold);font-size:10px;letter-spacing:1.4px;font-weight:700}
+.ballot-progress-head b{font-size:11px;letter-spacing:0;color:#f3e8d5}
+.ballot-progress-track{height:5px;margin:12px 0 8px;border-radius:20px;background:#30291e;overflow:hidden}
+.ballot-progress-track span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#a9823d,#e2c77e);transition:width .25s}
+.ballot-progress>small{font-size:10px;color:var(--muted)}
+.ballot-step-card{min-height:245px;align-content:start}
+.ballot-navigation{display:grid;grid-template-columns:minmax(100px,.7fr) minmax(0,1.5fr);gap:12px;align-items:center;margin-top:20px}
+.ballot-navigation .primary-button{margin:0}
+.ballot-secondary-button{min-height:50px;padding:12px 15px;border:1px solid var(--line);border-radius:7px;background:#1b1812;color:#e8d8b5;font-size:12px;cursor:pointer}
+.ballot-secondary-button:disabled{opacity:.35;cursor:not-allowed}
+.ballot-next-button{min-width:0}
+@media(max-width:480px){.ballot-navigation{grid-template-columns:.8fr 1.4fr;gap:8px}.ballot-secondary-button{padding:10px 8px;font-size:11px}.ballot-progress{padding:13px}}
