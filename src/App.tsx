@@ -476,7 +476,7 @@ export default function App() {
         const person = winner?.person
         const firstPhoto = person?.selfie_photo_url
         const secondPhoto = person?.photo_url
-        const shownPhoto = winnerPhotoFlipped && secondPhoto ? secondPhoto : firstPhoto
+        const shownPhoto = winnerPhotoFlipped && secondPhoto ? secondPhoto : firstPhoto || secondPhoto
         return <div className="award-cinema-content" key={cat?.id || presentationIndex}>
           <p className="award-cinema-kicker">CATEGORÍA {presentationIndex} DE {categories.length}</p>
           <div className="award-cinema-rule"><span>✦</span></div>
