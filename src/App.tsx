@@ -4,6 +4,7 @@ import { isConfigured, supabase } from './supabase'
 
 type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean; photo_url?: string | null; selfie_photo_url?: string | null; favorite_family_photo_url?: string | null }
 type Category = { id: string; name: string; description: string; group_type: 'adult' | 'child' | 'mixed'; sort_order: number }
+type FamilyMemoryPhoto = { id: string; participant_id: string; storage_path: string; name: string; url: string }
 type Selection = Record<string, string>
 type AdminVote = { category_id: string; candidate_id: string; total: number }
 type AdminTab = 'resumen' | 'resultados' | 'participantes' | 'compartir' | 'ceremonia'
@@ -38,7 +39,7 @@ export default function App() {
   const [familyPhotoFile, setFamilyPhotoFile] = useState<File | null>(null)
   const [selfiePreview, setSelfiePreview] = useState('')
   const [familyPhotoPreview, setFamilyPhotoPreview] = useState('')
-  const [memoryPhotoUrls, setMemoryPhotoUrls] = useState<string[]>([])
+  const [familyMemoryPhotos, setFamilyMemoryPhotos] = useState<FamilyMemoryPhoto[]>([])
   const [flippedMemoryIds, setFlippedMemoryIds] = useState<string[]>([])
   const [uploadingMemories, setUploadingMemories] = useState(false)
   const [presentationIndex, setPresentationIndex] = useState(-1)
@@ -61,9 +62,13 @@ export default function App() {
     else {
       const people = (p.data || []) as Participant[]
       setParticipants(people); setCategories((c.data || []) as Category[])
-      const paths = people.map(person => person.favorite_family_photo_url).filter((path): path is string => !!path)
-      const signed = await Promise.all(paths.map(async path => { const { data } = await supabase.storage.from('family-memories').createSignedUrl(path, 60 * 60 * 6); return data?.signedUrl || '' }))
-      setMemoryPhotoUrls(signed.filter(Boolean))
+      const { data: memoryRows } = await supabase.from('family_memory_photos').select('id,participant_id,storage_path')
+      const signedPhotos = await Promise.all((memoryRows || []).map(async (photo: {id:string;participant_id:string;storage_path:string}) => {
+        const { data } = await supabase.storage.from('family-memories').createSignedUrl(photo.storage_path, 60 * 60 * 6)
+        const owner = people.find(person => person.id === photo.participant_id)
+        return data?.signedUrl ? { ...photo, name: owner?.name || 'Participante', url: data.signedUrl } : null
+      }))
+      setFamilyMemoryPhotos(signedPhotos.filter((photo): photo is FamilyMemoryPhoto => !!photo))
     }
     setLoading(false)
   }
