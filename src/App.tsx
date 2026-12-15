@@ -622,12 +622,10 @@ export default function App() {
           </div> : winner ? <div className="award-winner-stage">
             <div className="award-confetti-burst" aria-hidden="true">{Array.from({length:72},(_,i)=><i key={i} style={{left:String((i*37)%100)+'%',top:String((i*17)%28)+'%',animationDelay:String((i%14)*.035)+'s'}}/>)}</div>
             <p className="award-winner-intro">EL PREMIO ES PARA</p>
-            <button className="award-winner-photo" onClick={()=>{if(secondPhoto){setWinnerPhotoFlipped(v=>!v);playCeremonySound('chime')}}} aria-label={winnerPhotoFlipped?'Ver foto que subió el participante':'Ver retrato oficial'}>
+            <div className="award-winner-photo">
               {shownPhoto ? <img src={shownPhoto} alt={person?.name || 'Ganador'}/> : <span className="award-winner-initial">{person?.name.slice(0,1)}</span>}
-              {firstPhoto && secondPhoto && <span className="award-photo-switch">{winnerPhotoFlipped?'FOTO OFICIAL · TU RETRATO':'FOTO DEL PARTICIPANTE · TOCA PARA CAMBIAR'}</span>}
-            </button>
+            </div>
             <h2>{person?.name}</h2><p className="award-vote-count">{winner.total} {winner.total===1?'voto':'votos'}</p>
-            {firstPhoto && secondPhoto && <p className="award-photo-hint">Primero su foto; en un momento aparecerá el retrato oficial que elegiste.</p>}
           </div> : <div className="award-winner-stage"><div className="award-confetti-burst" aria-hidden="true">{Array.from({length:72},(_,i)=><i key={i} style={{left:String((i*37)%100)+'%',top:String((i*17)%28)+'%',animationDelay:String((i%14)*.035)+'s'}}/>)}</div><p>ESTA CATEGORÍA</p><h2>No recibió votos</h2></div>}
         </div>
       })() : <div className="award-grand-finale">
