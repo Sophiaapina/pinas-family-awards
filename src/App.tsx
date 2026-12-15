@@ -109,9 +109,10 @@ export default function App() {
       })).sort((a, b) => b.total - a.total || a.person.name.localeCompare(b.person.name, 'es'))
       if (cat.group_type === 'mixed') result[cat.id] = ranked[0]?.total ? ranked[0] : null
       else {
-        const winner = ranked.find(item => !claimed[cat.group_type].has(item.person.id)) || null
+        const group = cat.group_type as 'adult' | 'child'
+        const winner = ranked.find(item => !claimed[group].has(item.person.id)) || null
         result[cat.id] = winner
-        if (winner) claimed[cat.group_type].add(winner.person.id)
+        if (winner) claimed[group].add(winner.person.id)
       }
     }
     return result
