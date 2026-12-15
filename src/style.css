@@ -98,3 +98,17 @@
  .admin-result-card{padding:16px}
  .share-panel{padding:24px 16px}
 }
+
+
+/* Ceremonia de Navidad */
+.admin-menu{grid-template-columns:repeat(4,minmax(0,1fr))}
+.video-url-label{display:block;margin:24px 0 12px;color:#d8b66a;font-size:10px;letter-spacing:1.5px;text-align:left}
+.video-url-label input{display:block;width:100%;margin-top:9px;padding:14px 15px;border:1px solid rgba(216,182,106,.25);border-radius:9px;background:#100f0d;color:#f5ead7;font:inherit;font-size:13px;letter-spacing:0}
+.video-url-label input:focus{outline:none;border-color:#d8b66a;box-shadow:0 0 0 3px rgba(216,182,106,.08)}
+.ceremony-panel>.primary-button{width:100%;margin-top:14px}
+.ceremony-status{margin:24px 0 10px;padding:16px;border:1px solid rgba(216,182,106,.2);border-radius:10px;background:rgba(216,182,106,.05);text-align:left}
+.ceremony-status span{color:#e5ca88;font-size:9px;letter-spacing:1.5px}
+.ceremony-status p{margin:7px 0 0!important;color:#b8ad9a;font-size:12px;line-height:1.6}
+.ceremony-video{position:relative;width:100%;aspect-ratio:16/9;margin-top:22px;overflow:hidden;border:1px solid rgba(216,182,106,.25);border-radius:12px;background:#000}
+.ceremony-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+@media(max-width:600px){.admin-menu{grid-template-columns:repeat(2,minmax(0,1fr))}}
