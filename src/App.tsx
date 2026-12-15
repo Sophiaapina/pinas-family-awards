@@ -81,7 +81,7 @@ export default function App() {
     const timer = window.setInterval(() => {
       setEnvelopeOpen(false)
       setPresentationIndex(current => {
-        if (current >= categories.length) { setAutoPlayCeremony(false); return current }
+        if (current >= categories.length) { setAutoPlayCeremony(false); stopCeremonyMusic(); return current }
         return current + 1
       })
       window.setTimeout(() => { setEnvelopeOpen(true); playCeremonySound('reveal') }, 2100)
@@ -394,7 +394,7 @@ export default function App() {
                 {!envelopeOpen ? <button className="gold-envelope" onClick={()=>{playCeremonySound('open');setEnvelopeOpen(true)}} aria-label="Abrir sobre del premio"><span className="envelope-seal">✦</span><b>ABRIR SOBRE</b><small>THE PIÑAS ACADEMY</small></button> : winner && winner.total > 0 ? <div className="winner-reveal"><span className="winner-category">Y EL PREMIO ES PARA…</span>{winner.person.photo_url ? <img src={winner.person.photo_url} alt={winner.person.name}/> : <span className="winner-placeholder">{winner.person.name.slice(0,1)}</span>}<h2>{winner.person.name}</h2><p>{winner.total} {winner.total===1?'voto':'votos'}</p></div> : <div className="winner-reveal"><h2>Sin votos todavía</h2><p>Esta categoría no recibió nominaciones.</p></div>}
               </div>
             })() : <div className="grand-finale"><div className="confetti-burst">{Array.from({length:42},(_,i)=><i key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i%10)*.12}s`}}/>)}</div><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h2>¡Y estos son<br/><em>nuestros ganadores!</em></h2><div className="final-winners">{categories.map(cat=>{const winner=participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).sort((a,b)=>b.total-a.total)[0];return winner&&winner.total>0?<div className="final-winner" key={cat.id}>{winner.person.photo_url?<img src={winner.person.photo_url} alt=""/>:<span className="final-initial">{winner.person.name.slice(0,1)}</span>}<div><small>{cat.name}</small><b>{winner.person.name}</b></div><strong>{winner.total}</strong></div>:null})}</div><p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div>}
-            <div className="winner-controls"><button className="sound-button" onClick={()=>playCeremonySound("chime")}>♪ Probar sonido</button><button className="primary-button" onClick={()=>{playCeremonySound('start');if(document.documentElement.requestFullscreen){void document.documentElement.requestFullscreen().catch(()=>{})};setAutoPlayCeremony(true);setPresentationIndex(0);setEnvelopeOpen(false);window.setTimeout(()=>{setEnvelopeOpen(true);playCeremonySound('reveal')},2100)}}>{autoPlayCeremony?'Presentación en curso…':presentationIndex<0?'Generar ceremonia automática':'Repetir ceremonia automática'} <span>→</span></button>{autoPlayCeremony&&<button className="save-later-button" onClick={()=>setAutoPlayCeremony(false)}>Pausar presentación</button>}<button className="save-later-button" onClick={()=>{setAutoPlayCeremony(false);setPresentationIndex(-1);setEnvelopeOpen(false)}}>Reiniciar presentación</button></div>
+            <div className="winner-controls"><button className="sound-button" onClick={()=>playCeremonySound("chime")}>♪ Probar sonido</button><button className="primary-button" onClick={()=>{playCeremonySound('start');startCeremonyMusic();if(document.documentElement.requestFullscreen){void document.documentElement.requestFullscreen().catch(()=>{})};setAutoPlayCeremony(true);setPresentationIndex(0);setEnvelopeOpen(false);window.setTimeout(()=>{setEnvelopeOpen(true);playCeremonySound('reveal')},2100)}}>{autoPlayCeremony?'Presentación en curso…':presentationIndex<0?'Generar ceremonia automática':'Repetir ceremonia automática'} <span>→</span></button>{autoPlayCeremony&&<button className="save-later-button" onClick={()=>{setAutoPlayCeremony(false);stopCeremonyMusic()}}>Pausar presentación</button>}<button className="save-later-button" onClick={()=>{setAutoPlayCeremony(false);stopCeremonyMusic();setPresentationIndex(-1);setEnvelopeOpen(false)}}>Reiniciar presentación</button></div>
           </div>
         </div>}
         {adminError&&<div className="notice error"><AlertCircle size={16}/>{adminError}</div>}
@@ -403,6 +403,37 @@ export default function App() {
 
     <footer><span>✦</span> THE PIÑAS FAMILY AWARDS 2026 <span>✦</span></footer>
   </main>
+}
+
+let ceremonyMusicContext: AudioContext | null = null
+let ceremonyMusicMaster: GainNode | null = null
+function startCeremonyMusic() {
+  try {
+    if (ceremonyMusicContext) { if (ceremonyMusicContext.state === 'suspended') void ceremonyMusicContext.resume(); return }
+    const Ctx = window.AudioContext
+    if (!Ctx) return
+    const ctx = new Ctx()
+    const master = ctx.createGain()
+    master.gain.setValueAtTime(.0001,ctx.currentTime)
+    master.gain.exponentialRampToValueAtTime(.035,ctx.currentTime+3)
+    master.connect(ctx.destination)
+    ;[110,164.81,220,261.63,329.63].forEach((frequency,index)=>{
+      const oscillator=ctx.createOscillator()
+      const gain=ctx.createGain()
+      oscillator.type=index===1?'triangle':'sine'
+      oscillator.frequency.value=frequency
+      gain.gain.value=index===0?.5:.16
+      oscillator.connect(gain);gain.connect(master);oscillator.start()
+    })
+    ceremonyMusicContext=ctx;ceremonyMusicMaster=master
+  } catch { /* El navegador puede limitar la reproducción automática. */ }
+}
+function stopCeremonyMusic() {
+  if (!ceremonyMusicContext || !ceremonyMusicMaster) return
+  const ctx=ceremonyMusicContext
+  ceremonyMusicMaster.gain.cancelScheduledValues(ctx.currentTime)
+  ceremonyMusicMaster.gain.setTargetAtTime(.0001,ctx.currentTime,.35)
+  window.setTimeout(()=>{void ctx.close();ceremonyMusicContext=null;ceremonyMusicMaster=null},1600)
 }
 
 function playCeremonySound(kind: 'start'|'open'|'reveal'|'chime') {
