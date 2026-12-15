@@ -66,6 +66,7 @@ export default function App() {
   const isAlbumPage = new URLSearchParams(window.location.search).get('album') === '1'
   const [adminLoading, setAdminLoading] = useState(false)
   const [photoBusy, setPhotoBusy] = useState<string | null>(null)
+  const [memoryUploadBusy, setMemoryUploadBusy] = useState<string | null>(null)
   const [photoMessage, setPhotoMessage] = useState('')
   const [selfieFile, setSelfieFile] = useState<File | null>(null)
   const [familyPhotoFiles, setFamilyPhotoFiles] = useState<File[]>([])
@@ -233,6 +234,37 @@ export default function App() {
   const nextGroup = groupNames[groupIndex + 1] || null
 
 
+
+  async function uploadExtraFamilyPhotos(person: Participant, files: FileList | null) {
+    const selectedFiles = Array.from(files || [])
+    if (!selectedFiles.length) return
+    if (selectedFiles.some(file => !file.type.startsWith('image/') || file.size > 8 * 1024 * 1024)) {
+      setPhotoMessage('Usa imágenes de máximo 8 MB cada una.')
+      return
+    }
+    setMemoryUploadBusy(person.id); setPhotoMessage('')
+    const rows: {participant_id:string;storage_path:string}[] = []
+    for (const [index,file] of selectedFiles.entries()) {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+      const path = person.id + '-family-extra-' + Date.now() + '-' + index + '.' + ext
+      const { error } = await supabase.storage.from('family-memories').upload(path, file, { upsert:false, cacheControl:'3600', contentType:file.type })
+      if (error) {
+        setPhotoMessage('No se pudo subir ' + file.name + ': ' + error.message)
+        setMemoryUploadBusy(null)
+        return
+      }
+      rows.push({participant_id:person.id,storage_path:path})
+    }
+    const { error } = await supabase.from('family_memory_photos').insert(rows)
+    if (error) {
+      setPhotoMessage('Las imágenes se subieron, pero no se pudieron registrar: ' + error.message)
+      setMemoryUploadBusy(null)
+      return
+    }
+    setPhotoMessage('¡Se agregaron ' + rows.length + (rows.length === 1 ? ' foto' : ' fotos') + ' para ' + person.name + '!')
+    setMemoryUploadBusy(null)
+    await loadData()
+  }
 
   async function uploadVotingPhotos(returnToHome = false) {
     if (!selected) return
@@ -623,7 +655,8 @@ export default function App() {
           </div>)}</div></div>)}
           <div className="submitted-photo-gallery"><h3>Fotos que ha compartido la familia</h3>
             {participants.map(person=>{const photos=familyMemoryPhotos.filter(photo=>photo.participant_id===person.id);return <div className="submitted-person" key={person.id}>
-              <div className="submitted-person-head">{person.selfie_photo_url?<img src={person.selfie_photo_url} alt=""/>:<span className="photo-placeholder">{person.name.slice(0,1)}</span>}<div><b>{person.name}</b><small>{photos.length} {photos.length===1?'foto familiar':'fotos familiares'}</small></div></div>
+              <div className="submitted-person-head">{person.selfie_photo_url?<img src={person.selfie_photo_url} alt=""/>:<span className="photo-placeholder">{person.name.slice(0,1)}</span>}<div><b>{person.name}</b><small>{photos.length} {photos.length===1?'foto familiar':'fotos familiares'} · {person.has_voted?'Ya votó':'Pendiente de votar'}</small></div></div>
+              <label className="photo-upload extra-memory-upload">{memoryUploadBusy===person.id?'Subiendo fotos…':'＋ Agregar más fotos'}<input type="file" accept="image/png,image/jpeg,image/webp,image/heic" multiple disabled={!!memoryUploadBusy} onChange={e=>{void uploadExtraFamilyPhotos(person,e.target.files);e.currentTarget.value=''}}/></label>
               <div className="submitted-photos">{person.selfie_photo_url&&<figure><img src={person.selfie_photo_url} alt={'Selfie de '+person.name}/><figcaption>Su foto para la boleta</figcaption></figure>}
                 {photos.map(photo=><figure key={photo.id}><img src={photo.url} alt={'Recuerdo familiar de '+person.name}/><figcaption>Foto familiar</figcaption></figure>)}
                 {!person.selfie_photo_url&&!photos.length&&<p className="privacy-note">Aún no ha compartido fotos.</p>}
