@@ -45,6 +45,8 @@ export default function App() {
   const [presentationIndex, setPresentationIndex] = useState(-1)
   const [envelopeOpen, setEnvelopeOpen] = useState(false)
   const [autoPlayCeremony, setAutoPlayCeremony] = useState(false)
+  const [ceremonyFullscreen, setCeremonyFullscreen] = useState(false)
+  const [winnerPhotoFlipped, setWinnerPhotoFlipped] = useState(false)
   const [countdownNow, setCountdownNow] = useState(Date.now())
   useEffect(() => { const timer = window.setInterval(() => setCountdownNow(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
   const countdownMs = Math.max(0, new Date(2026, 11, 25).getTime() - countdownNow)
@@ -401,13 +403,58 @@ export default function App() {
                 {!envelopeOpen ? <button className="gold-envelope" onClick={()=>{playCeremonySound('open');setEnvelopeOpen(true)}} aria-label="Abrir sobre del premio"><span className="envelope-seal">✦</span><b>ABRIR SOBRE</b><small>THE PIÑAS ACADEMY</small></button> : winner && winner.total > 0 ? <div className="winner-reveal"><span className="winner-category">Y EL PREMIO ES PARA…</span>{winner.person.photo_url ? <img src={winner.person.photo_url} alt={winner.person.name}/> : <span className="winner-placeholder">{winner.person.name.slice(0,1)}</span>}<h2>{winner.person.name}</h2><p>{winner.total} {winner.total===1?'voto':'votos'}</p></div> : <div className="winner-reveal"><h2>Sin votos todavía</h2><p>Esta categoría no recibió nominaciones.</p></div>}
               </div>
             })() : <div className="grand-finale"><div className="confetti-burst">{Array.from({length:42},(_,i)=><i key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i%10)*.12}s`}}/>)}</div><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h2>¡Y estos son<br/><em>nuestros ganadores!</em></h2><div className="final-winners">{categories.map(cat=>{const winner=participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).sort((a,b)=>b.total-a.total)[0];return winner&&winner.total>0?<div className="final-winner" key={cat.id}>{winner.person.photo_url?<img src={winner.person.photo_url} alt=""/>:<span className="final-initial">{winner.person.name.slice(0,1)}</span>}<div><small>{cat.name}</small><b>{winner.person.name}</b></div><strong>{winner.total}</strong></div>:null})}</div><p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div>}
-            <div className="winner-controls"><button className="sound-button" onClick={()=>playCeremonySound("chime")}>♪ Probar sonido</button><button className="primary-button" onClick={()=>{playCeremonySound('start');startCeremonyMusic();if(document.documentElement.requestFullscreen){void document.documentElement.requestFullscreen().catch(()=>{})};setAutoPlayCeremony(true);setPresentationIndex(0);setEnvelopeOpen(false);window.setTimeout(()=>{setEnvelopeOpen(true);playCeremonySound('reveal')},2100)}}>{autoPlayCeremony?'Presentación en curso…':presentationIndex<0?'Generar ceremonia automática':'Repetir ceremonia automática'} <span>→</span></button>{autoPlayCeremony&&<button className="save-later-button" onClick={()=>{setAutoPlayCeremony(false);stopCeremonyMusic()}}>Pausar presentación</button>}<button className="save-later-button" onClick={()=>{setAutoPlayCeremony(false);stopCeremonyMusic();setPresentationIndex(-1);setEnvelopeOpen(false)}}>Reiniciar presentación</button></div>
+            <div className="winner-controls">
+              <p className="privacy-note">La gala ahora se controla manualmente: tú decides cuándo revelar cada premio.</p>
+              <button className="primary-button" onClick={()=>{setAutoPlayCeremony(false);setPresentationIndex(1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);setCeremonyFullscreen(true);playCeremonySound('start');if(document.documentElement.requestFullscreen){void document.documentElement.requestFullscreen().catch(()=>{})}}}>
+                <Play size={17}/> Iniciar gala a pantalla completa <span>→</span>
+              </button>
+              <button className="save-later-button" onClick={()=>{setPresentationIndex(-1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);setCeremonyFullscreen(false);setAutoPlayCeremony(false);stopCeremonyMusic()}}>Reiniciar presentación</button>
+            </div>
           </div>
         </div>}
         {adminError&&<div className="notice error"><AlertCircle size={16}/>{adminError}</div>}
       </div>}
     </section>}
 
+    {adminSession && ceremonyFullscreen && <section className="award-cinema" role="dialog" aria-modal="true" aria-label="Presentación de premios">
+      <div className="award-cinema-stars" aria-hidden="true"/>
+      <header className="award-cinema-top"><span>🍍 THE PIÑAS FAMILY AWARDS</span><span>2026 · NAVIDAD PIÑA</span></header>
+      {presentationIndex <= categories.length ? (() => {
+        const cat = categories[presentationIndex-1]
+        const winner = cat ? participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).sort((x,y)=>y.total-x.total)[0] : null
+        const person = winner?.person
+        const firstPhoto = person?.selfie_photo_url
+        const secondPhoto = person?.photo_url
+        const shownPhoto = winnerPhotoFlipped && secondPhoto ? secondPhoto : firstPhoto
+        return <div className="award-cinema-content" key={cat?.id || presentationIndex}>
+          <p className="award-cinema-kicker">CATEGORÍA {presentationIndex} DE {categories.length}</p>
+          <div className="award-cinema-rule"><span>✦</span></div>
+          <h1 className="award-cinema-category">{cat?.name || 'Premio especial'}</h1>
+          {!envelopeOpen ? <div className="award-suspense">
+            <div className="award-suspense-seal">✦</div><p>Y EL PREMIO ES PARA…</p><h2>¿Quién será la estrella?</h2>
+            <button className="award-reveal-button" onClick={()=>{setEnvelopeOpen(true);playCeremonySound('reveal')}}>REVELAR GANADOR <span>✦</span></button>
+          </div> : winner && winner.total > 0 ? <div className="award-winner-stage">
+            <p className="award-winner-intro">EL PREMIO ES PARA</p>
+            <button className="award-winner-photo" onClick={()=>{if(secondPhoto){setWinnerPhotoFlipped(v=>!v);playCeremonySound('chime')}}} aria-label={winnerPhotoFlipped?'Ver foto que subió el participante':'Ver retrato oficial'}>
+              {shownPhoto ? <img src={shownPhoto} alt={person?.name || 'Ganador'}/> : <span className="award-winner-initial">{person?.name.slice(0,1)}</span>}
+              {firstPhoto && secondPhoto && <span className="award-photo-switch">{winnerPhotoFlipped?'FOTO OFICIAL · TU RETRATO':'FOTO DEL PARTICIPANTE · TOCA PARA CAMBIAR'}</span>}
+            </button>
+            <h2>{person?.name}</h2><p className="award-vote-count">{winner.total} {winner.total===1?'voto':'votos'}</p>
+            {firstPhoto && secondPhoto && <p className="award-photo-hint">Toca la foto para cambiar entre su foto y el retrato oficial.</p>}
+          </div> : <div className="award-suspense"><p>ESTA CATEGORÍA</p><h2>No recibió votos</h2></div>}
+        </div>
+      })() : <div className="award-grand-finale">
+        <p className="award-cinema-kicker">THE PIÑAS FAMILY AWARDS · 2026</p><h1>¡Una familia de estrellas!</h1>
+        <div className="award-finale-grid">{categories.map(cat=>{const w=participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).sort((x,y)=>y.total-x.total)[0];return w&&w.total>0?<div key={cat.id}><small>{cat.name}</small><b>{w.person.name}</b></div>:null})}</div>
+        <p>Una familia. Muchas personalidades. Cero humildad.</p>
+      </div>}
+      <footer className="award-cinema-controls">
+        <button disabled={presentationIndex<=1} onClick={()=>{setPresentationIndex(i=>i-1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false)}}>← Anterior</button>
+        {!envelopeOpen && presentationIndex<=categories.length && <button className="award-control-main" onClick={()=>{setEnvelopeOpen(true);playCeremonySound('reveal')}}>Revelar ganador</button>}
+        <button onClick={()=>{setPresentationIndex(i=>i+1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);playCeremonySound('open')}}>{presentationIndex===categories.length?'Ver gran final':'Siguiente categoría →'}</button>
+        <button className="award-exit" onClick={()=>{setCeremonyFullscreen(false);setPresentationIndex(-1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{})}}>Salir de pantalla completa ✕</button>
+      </footer>
+    </section>}
     <footer><span>✦</span> THE PIÑAS FAMILY AWARDS 2026 <span>✦</span></footer>
   </main>
 }
