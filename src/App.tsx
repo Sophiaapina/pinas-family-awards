@@ -370,19 +370,19 @@ export default function App() {
         {adminTab==='ceremonia' && <div className="share-panel ceremony-panel">
           <div className="lock-icon"><Film/></div><p className="eyebrow">NOCHE DE NAVIDAD · 25 DIC 2026</p><h2>La presentación de los ganadores</h2>
           <p>La ceremonia puede generarse automáticamente con los resultados: cada categoría se revela con animación, retrato del ganador, confeti y un cierre con todos los premios. No necesitas editar ni subir un video.</p>
-          <label className="video-url-label">ENLACE DEL VIDEO<input type="url" value={ceremonyUrl} onChange={e=>setCeremonyUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…"/></label>
-          <button className="primary-button" disabled={busy||!ceremonyUrl.trim()} onClick={()=>saveCeremonySettings(false)}><Save size={16}/> Guardar video sin revelar</button>
-          <div className="ceremony-status"><span>{ceremonyPublished?'VIDEO LISTO PARA PRESENTAR':'VIDEO GUARDADO EN PRIVADO'}</span><p>{ceremonyPublished?'El video está habilitado en el panel para la ceremonia.':'La familia no verá el video desde el enlace de votación.'}</p></div>
-          <button className="primary-button" disabled={busy||!ceremonyUrl.trim()} onClick={()=>saveCeremonySettings(true)}><Play size={16}/> {ceremonyPublished?'Actualizar presentación':'Presentar video'}</button>
-          {ceremonyPublished && videoEmbedUrl(ceremonyUrl) && <div className="ceremony-memory-wrap">
-          <div className="ceremony-memory-stage">
-            <div className="memory-rail flip-rail" aria-label="Fotos de los participantes">{[...participants.filter(person=>person.selfie_photo_url && person.photo_url),...participants.filter(person=>person.selfie_photo_url || person.photo_url)].map((person,i)=>{const flipped=flippedMemoryIds.includes(person.id);return <button type="button" key={'left'+i} className={'flip-memory-card '+(flipped?'is-flipped':'')} onClick={()=>setFlippedMemoryIds(current=>current.includes(person.id)?current.filter(id=>id!==person.id):[...current,person.id])} aria-label={flipped?'Mostrar foto que subió '+person.name:'Mostrar foto oficial de '+person.name}><img src={flipped?(person.photo_url||person.selfie_photo_url||''):(person.selfie_photo_url||person.photo_url||'')} alt={flipped?'Foto oficial de '+person.name:'Foto de '+person.name}/><span>{flipped?'FOTO OFICIAL':'SU FOTO'}</span></button>})}</div>
-            <div className="ceremony-video"><iframe src={videoEmbedUrl(ceremonyUrl)} title="Video de la ceremonia" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen/></div>
-            <div className="memory-rail flip-rail reverse" aria-label="Fotos oficiales y personales">{[...participants.filter(person=>person.selfie_photo_url || person.photo_url)].reverse().concat([...participants.filter(person=>person.selfie_photo_url || person.photo_url)].reverse()).map((person,i)=>{const flipped=flippedMemoryIds.includes(person.id);return <button type="button" key={'right'+i} className={'flip-memory-card '+(flipped?'is-flipped':'')} onClick={()=>setFlippedMemoryIds(current=>current.includes(person.id)?current.filter(id=>id!==person.id):[...current,person.id])} aria-label={flipped?'Mostrar foto que subió '+person.name:'Mostrar foto oficial de '+person.name}><img src={flipped?(person.photo_url||person.selfie_photo_url||''):(person.selfie_photo_url||person.photo_url||'')} alt={flipped?'Foto oficial de '+person.name:'Foto de '+person.name}/><span>{flipped?'FOTO OFICIAL':'SU FOTO'}</span></button>})}</div>
+          <div className="ceremony-preflight">
+            <div className="ceremony-orb">✦</div>
+            <p className="eyebrow">UNA NOCHE · TREINTA ESTRELLAS · MUCHOS RECUERDOS</p>
+            <h3>Que comience <em>la gala</em></h3>
+            <p>Una presentación en vivo a pantalla completa: apertura, recuerdos familiares, sobres dorados, revelaciones con sonido y un gran final. No necesitas subir ningún video.</p>
+            <div className="ceremony-facts"><span>✦ {categories.length} categorías</span><span>✦ {familyMemoryPhotos.length} recuerdos</span><span>✦ Resultados en vivo</span></div>
           </div>
-          {familyMemoryPhotos.length>0 && <div className="family-memory-strip" aria-label="Fotos familiares compartidas">{[...familyMemoryPhotos,...familyMemoryPhotos].map((photo,i)=><img key={'family'+i} src={photo.url} alt={'Recuerdo familiar de '+photo.name}/>)}</div>}
-          <p className="memory-flip-hint">Toca cada retrato para descubrir la foto oficial que preparó la administradora ✨</p>
-        </div>}
+          <div className="ceremony-memory-wrap ceremony-montage">
+            <h3 className="montage-title">Nuestra familia, nuestros momentos</h3>
+            <p className="privacy-note">Un recorrido visual con las fotografías que compartieron. Estas imágenes no aparecen en la boleta pública.</p>
+            {familyMemoryPhotos.length ? <div className="memory-cinema-grid">{familyMemoryPhotos.map((photo,i)=><figure key={photo.id} style={{animationDelay:(i%12)*.12+"s"}}><img src={photo.url} alt={"Recuerdo familiar de "+photo.name}/><figcaption>{photo.name}</figcaption></figure>)}</div> : <p className="memory-empty">Cuando la familia comparta fotos, aparecerán aquí para el montaje.</p>}
+            <div className="official-portraits">{participants.filter(person=>person.photo_url).map(person=><div key={person.id}><img src={person.photo_url||""} alt={person.name}/><span>{person.name}</span></div>)}</div>
+          </div>
           {ceremonyMessage&&<div className="notice">{ceremonyMessage}</div>}
           <div className="winner-presentation cinematic-presentation">
             <p className="eyebrow">REVELACIÓN DE GANADORES</p><h3>Y los premios son para…</h3>
@@ -405,4 +405,21 @@ export default function App() {
   </main>
 }
 
+function playCeremonySound(kind: 'start'|'open'|'reveal'|'chime') {
+  try {
+    const AudioCtor = window.AudioContext || (window as any).webkitAudioContext
+    if (!AudioCtor) return
+    const ctx = new AudioCtor()
+    const now = ctx.currentTime
+    const notes = kind === 'start' ? [392,523,659,784] : kind === 'reveal' ? [523,659,784,1046] : kind === 'open' ? [330,440,554] : [659,784]
+    notes.forEach((frequency,index) => {
+      const osc = ctx.createOscillator(); const gain = ctx.createGain()
+      osc.type = 'sine'; osc.frequency.value = frequency
+      const at = now + index * ((kind === 'start' || kind === 'reveal') ? .16 : .09)
+      gain.gain.setValueAtTime(.0001,at); gain.gain.exponentialRampToValueAtTime(kind === 'reveal' ? .11 : .065,at+.035); gain.gain.exponentialRampToValueAtTime(.0001,at+.62)
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(at); osc.stop(at+.65)
+    })
+    window.setTimeout(()=>{void ctx.close()},1800)
+  } catch { /* Audio sujeto a permisos del navegador. */ }
+}
 function Pineapple(){return <span className="pineapple" aria-hidden="true">🍍</span>}
