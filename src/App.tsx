@@ -35,7 +35,6 @@ export default function App() {
   const [photoBusy, setPhotoBusy] = useState<string | null>(null)
   const [photoMessage, setPhotoMessage] = useState('')
   const [presentationIndex, setPresentationIndex] = useState(-1)
-  const [presentationIndex, setPresentationIndex] = useState(-1)
 
   async function loadData() {
     setLoading(true)
