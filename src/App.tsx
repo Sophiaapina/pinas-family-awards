@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2, Film, Play, Save } from 'lucide-react'
 import { isConfigured, supabase } from './supabase'
 
-type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean; photo_url?: string | null }
+type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean; photo_url?: string | null; selfie_photo_url?: string | null; favorite_family_photo_url?: string | null }
 type Category = { id: string; name: string; description: string; group_type: 'adult' | 'child' | 'mixed'; sort_order: number }
 type Selection = Record<string, string>
 type AdminVote = { category_id: string; candidate_id: string; total: number }
@@ -19,7 +19,7 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>([])
   const [selected, setSelected] = useState<Participant | null>(null)
   const [selections, setSelections] = useState<Selection>({})
-  const [page, setPage] = useState<'home'|'vote'|'done'|'admin'>(() => new URLSearchParams(window.location.search).get('admin') === '1' ? 'admin' : 'home')
+  const [page, setPage] = useState<'home'|'memories'|'vote'|'done'|'admin'>(() => new URLSearchParams(window.location.search).get('admin') === '1' ? 'admin' : 'home')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -34,6 +34,12 @@ export default function App() {
   const [adminLoading, setAdminLoading] = useState(false)
   const [photoBusy, setPhotoBusy] = useState<string | null>(null)
   const [photoMessage, setPhotoMessage] = useState('')
+  const [selfieFile, setSelfieFile] = useState<File | null>(null)
+  const [familyPhotoFile, setFamilyPhotoFile] = useState<File | null>(null)
+  const [selfiePreview, setSelfiePreview] = useState('')
+  const [familyPhotoPreview, setFamilyPhotoPreview] = useState('')
+  const [memoryPhotoUrls, setMemoryPhotoUrls] = useState<string[]>([])
+  const [uploadingMemories, setUploadingMemories] = useState(false)
   const [presentationIndex, setPresentationIndex] = useState(-1)
   const [envelopeOpen, setEnvelopeOpen] = useState(false)
   const [countdownNow, setCountdownNow] = useState(Date.now())
@@ -47,11 +53,17 @@ export default function App() {
   async function loadData() {
     setLoading(true)
     const [p,c] = await Promise.all([
-      supabase.from('participants').select('id,name,family,age_group,has_voted,photo_url').order('family').order('name'),
+      supabase.from('participants').select('id,name,family,age_group,has_voted,photo_url,selfie_photo_url,favorite_family_photo_url').order('family').order('name'),
       supabase.from('categories').select('id,name,description,group_type,sort_order').eq('active',true).order('sort_order')
     ])
     if (p.error || c.error) setMessage(p.error?.message || c.error?.message || 'No se pudieron cargar los datos.')
-    else { setParticipants((p.data || []) as Participant[]); setCategories((c.data || []) as Category[]) }
+    else {
+      const people = (p.data || []) as Participant[]
+      setParticipants(people); setCategories((c.data || []) as Category[])
+      const paths = people.map(person => person.favorite_family_photo_url).filter((path): path is string => !!path)
+      const signed = await Promise.all(paths.map(async path => { const { data } = await supabase.storage.from('family-memories').createSignedUrl(path, 60 * 60 * 6); return data?.signedUrl || '' }))
+      setMemoryPhotoUrls(signed.filter(Boolean))
+    }
     setLoading(false)
   }
 
@@ -69,7 +81,38 @@ export default function App() {
 
   function startVoting(person: Participant) {
     if (person.has_voted) return
-    setSelected(person); setSelections({}); setMessage(''); setPage('vote')
+    setSelected(person); setSelections({}); setMessage(''); setSelfieFile(null); setFamilyPhotoFile(null); setSelfiePreview(person.selfie_photo_url || ''); setFamilyPhotoPreview(''); setPage('memories')
+  }
+
+
+  async function uploadVotingPhotos() {
+    if (!selected) return
+    if (!selfieFile && !selected.selfie_photo_url) { setMessage('Agrega una foto tuya para que aparezca en la boleta.'); return }
+    if (!familyPhotoFile && !selected.favorite_family_photo_url) { setMessage('Agrega tu foto familiar favorita para el recuerdo de la ceremonia.'); return }
+    for (const file of [selfieFile, familyPhotoFile]) {
+      if (file && (!file.type.startsWith('image/') || file.size > 8 * 1024 * 1024)) { setMessage('Usa imágenes de máximo 8 MB cada una.'); return }
+    }
+    setUploadingMemories(true); setMessage('')
+    let selfieUrl = selected.selfie_photo_url || null
+    let familyPath = selected.favorite_family_photo_url || null
+    if (selfieFile) {
+      const ext = selfieFile.name.split('.').pop()?.toLowerCase() || 'jpg'
+      const path = selected.id + '-selfie.' + ext
+      const { error } = await supabase.storage.from('participant-photos').upload(path, selfieFile, { upsert:true, cacheControl:'3600', contentType:selfieFile.type })
+      if (error) { setMessage('No se pudo subir tu foto: ' + error.message); setUploadingMemories(false); return }
+      selfieUrl = supabase.storage.from('participant-photos').getPublicUrl(path).data.publicUrl
+    }
+    if (familyPhotoFile) {
+      const ext = familyPhotoFile.name.split('.').pop()?.toLowerCase() || 'jpg'
+      const path = selected.id + '-family.' + ext
+      const { error } = await supabase.storage.from('family-memories').upload(path, familyPhotoFile, { upsert:true, cacheControl:'3600', contentType:familyPhotoFile.type })
+      if (error) { setMessage('No se pudo guardar la foto familiar. Ejecuta el SQL de recuerdos en Supabase. ' + error.message); setUploadingMemories(false); return }
+      familyPath = path
+    }
+    const { error } = await supabase.from('participants').update({ selfie_photo_url:selfieUrl, favorite_family_photo_url:familyPath }).eq('id',selected.id)
+    if (error) { setMessage('Las fotos se subieron, pero falta actualizar la base de datos. Ejecuta el SQL de recuerdos. ' + error.message); setUploadingMemories(false); return }
+    setParticipants(current=>current.map(p=>p.id===selected.id?{...p,selfie_photo_url:selfieUrl,favorite_family_photo_url:familyPath}:p))
+    setUploadingMemories(false); setPage('vote')
   }
 
   async function submitVote() {
@@ -179,6 +222,26 @@ export default function App() {
       </div>}
     </section>}
 
+
+    {page==='memories' && selected && <section className="voting-section memory-upload-screen">
+      <button className="back-link" onClick={()=>setPage('home')}>← Cambiar participante</button>
+      <p className="eyebrow">ANTES DE LA BOLETA · UN RECUERDO PARA LA FAMILIA</p><h1>Hola, <em>{selected.name}</em></h1>
+      <p className="intro">Comparte dos fotos para hacer esta gala todavía más especial. Tu foto personal aparecerá junto a tu nombre cuando la familia elija sus nominados. Tu foto familiar se reservará para el montaje privado de recuerdos.</p>
+      <div className="memory-upload-grid">
+        <div className="memory-upload-card"><span className="memory-upload-icon">♡</span><h3>Tu foto familiar favorita</h3><p>Un recuerdo bonito con la familia. Solo aparecerá en el montaje privado de la ceremonia.</p>
+          <label className="memory-file-picker">{familyPhotoFile?'Cambiar foto':familyPhotoPreview?'Foto seleccionada':'Elegir foto familiar'}<input type="file" accept="image/*" capture="environment" onChange={e=>{const f=e.target.files?.[0]||null;setFamilyPhotoFile(f);setFamilyPhotoPreview(f?URL.createObjectURL(f):'')}}/></label>
+          {familyPhotoPreview && <img className="memory-preview" src={familyPhotoPreview} alt="Vista previa de foto familiar"/>}
+        </div>
+        <div className="memory-upload-card"><span className="memory-upload-icon">✦</span><h3>Una foto tuya</h3><p>Esta será tu foto de perfil en la boleta para que todos te identifiquen al votar.</p>
+          <label className="memory-file-picker">{selfieFile?'Cambiar foto':selfiePreview?'Foto seleccionada':'Elegir mi foto'}<input type="file" accept="image/*" capture="user" onChange={e=>{const f=e.target.files?.[0]||null;setSelfieFile(f);setSelfiePreview(f?URL.createObjectURL(f):'')}}/></label>
+          {selfiePreview && <img className="memory-preview selfie-preview" src={selfiePreview} alt="Vista previa de tu foto"/>}
+        </div>
+      </div>
+      {message && <div className="notice error"><AlertCircle size={16}/>{message}</div>}
+      <button className="primary-button" disabled={uploadingMemories} onClick={uploadVotingPhotos}>{uploadingMemories?'Guardando tus fotos…':'Continuar a la boleta'} <span>→</span></button>
+      <p className="privacy-note">Las respuestas de tu votación son secretas. Las fotos familiares no se muestran en la boleta.</p>
+    </section>}
+
     {page==='vote' && selected && <section className="voting-section">
       <button className="back-link" onClick={()=>setPage('home')}>← Volver a participantes</button>
       <p className="eyebrow">BOLETA OFICIAL · VOTO SECRETO</p><h1>Hola, <em>{selected.name}</em></h1>
@@ -189,10 +252,13 @@ export default function App() {
         return <div className="category-card" key={cat.id}>
           <div className="category-number">{String(i+1).padStart(2,'0')}</div>
           <div className="category-info"><span>{cat.group_type==='adult'?'CATEGORÍA ADULTOS':cat.group_type==='child'?'CATEGORÍA NIÑOS':'PREMIO ESPECIAL'}</span><h3>{cat.name}</h3><p>{cat.description}</p></div>
-          <select value={selections[cat.id]||''} onChange={e=>setSelections(s=>({...s,[cat.id]:e.target.value}))}>
-            <option value="">Selecciona a alguien…</option>
-            {candidates.filter(p=>p.id!==selected.id).map(p=><option key={p.id} value={p.id}>{p.name} · {familyNames[p.family]||p.family}</option>)}
-          </select>
+          <div className="nominee-grid">
+            {candidates.filter(p=>p.id!==selected.id).map(person=><button type="button" key={person.id} className={'nominee-option '+(selections[cat.id]===person.id?'chosen':'')} onClick={()=>setSelections(s=>({...s,[cat.id]:person.id}))}>
+              {person.selfie_photo_url?<img src={person.selfie_photo_url} alt=""/>:<span className="nominee-placeholder">{person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>}
+              <span><b>{person.name}</b><small>{familyNames[person.family]||person.family}</small></span>
+              <i>{selections[cat.id]===person.id?'✓':'+'}</i>
+            </button>)}
+          </div>
         </div>
       })}
       {message && <div className="notice error"><AlertCircle size={16}/>{message}</div>}
@@ -255,7 +321,11 @@ export default function App() {
           <button className="primary-button" disabled={busy||!ceremonyUrl.trim()} onClick={()=>saveCeremonySettings(false)}><Save size={16}/> Guardar video sin revelar</button>
           <div className="ceremony-status"><span>{ceremonyPublished?'VIDEO LISTO PARA PRESENTAR':'VIDEO GUARDADO EN PRIVADO'}</span><p>{ceremonyPublished?'El video está habilitado en el panel para la ceremonia.':'La familia no verá el video desde el enlace de votación.'}</p></div>
           <button className="primary-button" disabled={busy||!ceremonyUrl.trim()} onClick={()=>saveCeremonySettings(true)}><Play size={16}/> {ceremonyPublished?'Actualizar presentación':'Presentar video'}</button>
-          {ceremonyPublished && videoEmbedUrl(ceremonyUrl) && <div className="ceremony-video"><iframe src={videoEmbedUrl(ceremonyUrl)} title="Video de la ceremonia" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen/></div>}
+          {ceremonyPublished && videoEmbedUrl(ceremonyUrl) && <div className="ceremony-memory-stage">
+            <div className="memory-rail" aria-label="Recuerdos familiares">{[...memoryPhotoUrls,...memoryPhotoUrls].map((url,i)=><img key={'left'+i} src={url} alt="Recuerdo familiar"/>)}</div>
+            <div className="ceremony-video"><iframe src={videoEmbedUrl(ceremonyUrl)} title="Video de la ceremonia" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen/></div>
+            <div className="memory-rail reverse" aria-label="Más recuerdos familiares">{[...memoryPhotoUrls].reverse().concat([...memoryPhotoUrls].reverse()).map((url,i)=><img key={'right'+i} src={url} alt="Recuerdo familiar"/>)}</div>
+          </div>}
           {ceremonyMessage&&<div className="notice">{ceremonyMessage}</div>}
           <div className="winner-presentation">
             <p className="eyebrow">REVELACIÓN DE GANADORES</p><h3>Y los premios son para…</h3>
