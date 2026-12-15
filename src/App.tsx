@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2 } from 'lucide-react'
+import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2, Film, Play, Save } from 'lucide-react'
 import { isConfigured, supabase } from './supabase'
 
 type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean }
 type Category = { id: string; name: string; description: string; group_type: 'adult' | 'child' | 'mixed'; sort_order: number }
 type Selection = Record<string, string>
-type AdminVote = { category_id: string; candidate_id: string }
-type AdminTab = 'resumen' | 'resultados' | 'compartir'
+type AdminVote = { category_id: string; candidate_id: string; total: number }
+type AdminTab = 'resumen' | 'resultados' | 'compartir' | 'ceremonia'
 
 const familyOrder = ['Vega', 'Frías', 'Hach', 'Piña 1', 'Ibarra', 'Piña 2']
 const familyNames: Record<string,string> = {
@@ -19,13 +19,14 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>([])
   const [selected, setSelected] = useState<Participant | null>(null)
   const [selections, setSelections] = useState<Selection>({})
-  const [page, setPage] = useState<'home'|'vote'|'done'|'admin'>('home')
+  const [page, setPage] = useState<'home'|'vote'|'done'|'admin'>(() => new URLSearchParams(window.location.search).get('admin') === '1' ? 'admin' : 'home')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [adminEmail, setAdminEmail] = useState('')
-  const [adminPassword, setAdminPassword] = useState('')
-  const [adminSession, setAdminSession] = useState(false)
+  const [adminSession, setAdminSession] = useState(() => new URLSearchParams(window.location.search).get('admin') === '1')
+  const [ceremonyUrl, setCeremonyUrl] = useState('')
+  const [ceremonyPublished, setCeremonyPublished] = useState(false)
+  const [ceremonyMessage, setCeremonyMessage] = useState('')
   const [adminError, setAdminError] = useState('')
   const [adminVotes, setAdminVotes] = useState<AdminVote[]>([])
   const [adminTab, setAdminTab] = useState<AdminTab>('resumen')
@@ -44,6 +45,7 @@ export default function App() {
   }
 
   useEffect(() => { if (isConfigured) loadData(); else setLoading(false) }, [])
+  useEffect(() => { if (adminSession) { loadAdminVotes(); loadCeremonySettings() } }, [adminSession])
 
   const counts = useMemo(() => ({
     voted: participants.filter(p=>p.has_voted).length,
@@ -83,10 +85,33 @@ export default function App() {
 
   async function loadAdminVotes() {
     setAdminLoading(true)
-    const { data, error } = await supabase.from('votes').select('category_id,candidate_id')
-    if (error) setAdminError('No se pudieron cargar los resultados: ' + error.message)
+    const { data, error } = await supabase.rpc('get_family_award_results')
+    if (error) setAdminError('No se pudieron cargar los resultados. Ejecuta la actualización SQL de ceremonia en Supabase. ' + error.message)
     else setAdminVotes((data || []) as AdminVote[])
     setAdminLoading(false)
+  }
+
+  async function loadCeremonySettings() {
+    const { data, error } = await supabase.from('family_awards_ceremony').select('video_url,published').eq('id',1).maybeSingle()
+    if (!error && data) { setCeremonyUrl(data.video_url || ''); setCeremonyPublished(!!data.published) }
+  }
+
+  async function saveCeremonySettings(published = ceremonyPublished) {
+    setBusy(true); setCeremonyMessage('')
+    const { error } = await supabase.from('family_awards_ceremony').upsert({id:1,video_url:ceremonyUrl.trim(),published,updated_at:new Date().toISOString()})
+    setBusy(false)
+    if (error) setCeremonyMessage('No se pudo guardar. Ejecuta la actualización SQL en Supabase. ' + error.message)
+    else { setCeremonyPublished(published); setCeremonyMessage(published ? '¡El video está listo para presentarse en la ceremonia!' : 'Enlace guardado. El video sigue oculto.') }
+  }
+
+  function videoEmbedUrl(url: string) {
+    try {
+      const parsed = new URL(url)
+      if (parsed.hostname.includes('youtu.be')) return 'https://www.youtube.com/embed/' + parsed.pathname.slice(1)
+      if (parsed.hostname.includes('youtube.com')) { const id = parsed.searchParams.get('v') || parsed.pathname.split('/').filter(Boolean).pop(); return id ? 'https://www.youtube.com/embed/' + id : url }
+      if (parsed.hostname.includes('vimeo.com')) return 'https://player.vimeo.com/video/' + parsed.pathname.split('/').filter(Boolean).pop()
+      return url
+    } catch { return '' }
   }
 
   async function copyVotingLink() {
@@ -95,18 +120,9 @@ export default function App() {
     catch { setAdminError('No se pudo copiar automáticamente. Copia el enlace de la barra del navegador.') }
   }
 
-  async function adminLogin(e: React.FormEvent) {
-    e.preventDefault(); setAdminError(''); setBusy(true)
-    const { error } = await supabase.auth.signInWithPassword({email:adminEmail,password:adminPassword})
-    if (error) { setAdminError(error.message); setBusy(false); return }
-    const { data, error:checkError } = await supabase.rpc('is_family_admin')
-    setBusy(false)
-    if (checkError || !data) { await supabase.auth.signOut(); setAdminError('Esta cuenta no está autorizada como administradora.'); return }
-    setAdminSession(true); setAdminTab('resumen'); setPage('admin'); await loadAdminVotes()
-  }
-
-  async function adminLogout() {
-    await supabase.auth.signOut(); setAdminSession(false); setAdminVotes([]); setPage('home')
+  function adminLogout() {
+    setAdminSession(false); setAdminVotes([]); setPage('home')
+    window.history.replaceState({}, '', window.location.pathname)
   }
 
   if (!isConfigured) return <main className="setup-screen"><div className="setup-card"><Pineapple/><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h1>Falta conectar<br/>la base de datos</h1><p>Configura Supabase siguiendo el archivo <code>README.md</code> incluido en este proyecto. Después crea tu archivo <code>.env</code> con la URL y la clave pública de tu proyecto.</p></div></main>
@@ -134,7 +150,6 @@ export default function App() {
           </button>)}</div>
         </div>)}
       </div>}
-      <div className="admin-link"><button onClick={()=>{setPage('admin');setAdminError('')}}><LockKeyhole size={14}/> Acceso de administración</button></div>
     </section>}
 
     {page==='vote' && selected && <section className="voting-section">
@@ -162,18 +177,13 @@ export default function App() {
 
     {page==='admin' && <section className="admin-section">
       <button className="back-link" onClick={()=>setPage('home')}>← Volver al inicio</button>
-      {!adminSession ? <form className="admin-login" onSubmit={adminLogin}>
-        <div className="lock-icon"><LockKeyhole/></div><p className="eyebrow">ÁREA RESTRINGIDA</p><h1>Administración</h1>
-        <label>Correo administrador<input type="email" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} required placeholder="admin@correo.com"/></label>
-        <label>Contraseña<input type="password" value={adminPassword} onChange={e=>setAdminPassword(e.target.value)} required placeholder="Tu contraseña"/></label>
-        {adminError&&<div className="notice error">{adminError}</div>}
-        <button className="primary-button" disabled={busy}>{busy?'Ingresando…':'Entrar al panel'} <span>→</span></button>
-      </form> : <div className="dashboard">
+      {!adminSession ? <div className="admin-login"><div className="lock-icon"><LockKeyhole/></div><p className="eyebrow">PANEL PRIVADO</p><h1>Enlace de administración no válido</h1><p>Abre tu enlace privado para entrar al panel.</p></div> : <div className="dashboard">
         <div className="dashboard-head"><div><p className="eyebrow">PANEL PRIVADO</p><h1>Centro de administración</h1></div><button className="logout" onClick={adminLogout}><LogOut size={15}/> Salir</button></div>
         <nav className="admin-menu">
           <button className={adminTab==='resumen'?'active':''} onClick={()=>setAdminTab('resumen')}><ClipboardList size={16}/> Resumen</button>
           <button className={adminTab==='resultados'?'active':''} onClick={()=>setAdminTab('resultados')}><ChartNoAxesCombined size={16}/> Resultados</button>
           <button className={adminTab==='compartir'?'active':''} onClick={()=>setAdminTab('compartir')}><Link2 size={16}/> Compartir</button>
+          <button className={adminTab==='ceremonia'?'active':''} onClick={()=>setAdminTab('ceremonia')}><Film size={16}/> Ceremonia</button>
         </nav>
         {adminTab==='resumen' && <>
           <div className="stats"><div><strong>{counts.voted}</strong><span>Ya votaron</span></div><div><strong>{counts.pending}</strong><span>Pendientes</span></div><div><strong>{participants.length}</strong><span>Participantes</span></div></div>
@@ -185,7 +195,7 @@ export default function App() {
           <div className="dashboard-actions"><h2>Resultados en tiempo real</h2><button onClick={loadAdminVotes}><RefreshCw size={14}/> Actualizar</button></div>
           <p className="privacy-note">Solo visibles desde esta cuenta administradora. Los votos individuales permanecen anónimos en este resumen.</p>
           {adminLoading ? <div className="loading">Cargando resultados…</div> : categories.map(cat=>{
-            const tally=participants.map(person=>({person,total:adminVotes.filter(v=>v.category_id===cat.id&&v.candidate_id===person.id).length})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total)
+            const tally=participants.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total)
             const max=tally[0]?.total||0
             return <div className="admin-result-card" key={cat.id}>
               <span className="result-type">{cat.group_type==='adult'?'ADULTOS':cat.group_type==='child'?'NIÑOS':'TODOS'}</span><h3>{cat.name}</h3>
@@ -198,13 +208,23 @@ export default function App() {
           <p>Envía este enlace al grupo familiar. Cada persona entra, elige su nombre y registra su voto. No necesitan cuenta de administrador.</p>
           <div className="share-url">{window.location.origin}{window.location.pathname}</div>
           <button className="primary-button" onClick={copyVotingLink}><Copy size={16}/> {copied?'¡Enlace copiado!':'Copiar enlace para compartir'}</button>
-          <p className="privacy-note">El enlace abre la página pública de votación. El panel de administración seguirá protegido con contraseña.</p>
+          <p className="privacy-note">Este enlace abre únicamente la votación. Tu panel se abre desde tu enlace privado de administración.</p>
+        </div>}
+        {adminTab==='ceremonia' && <div className="share-panel ceremony-panel">
+          <div className="lock-icon"><Film/></div><p className="eyebrow">NOCHE DE NAVIDAD · 25 DIC 2026</p><h2>La presentación de los ganadores</h2>
+          <p>Pega aquí el enlace del video que quieres presentar cuando terminen las votaciones. Puedes guardarlo desde ahora y revelarlo el día de Navidad.</p>
+          <label className="video-url-label">ENLACE DEL VIDEO<input type="url" value={ceremonyUrl} onChange={e=>setCeremonyUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…"/></label>
+          <button className="primary-button" disabled={busy||!ceremonyUrl.trim()} onClick={()=>saveCeremonySettings(false)}><Save size={16}/> Guardar video sin revelar</button>
+          <div className="ceremony-status"><span>{ceremonyPublished?'VIDEO LISTO PARA PRESENTAR':'VIDEO GUARDADO EN PRIVADO'}</span><p>{ceremonyPublished?'El video está habilitado en el panel para la ceremonia.':'La familia no verá el video desde el enlace de votación.'}</p></div>
+          <button className="primary-button" disabled={busy||!ceremonyUrl.trim()} onClick={()=>saveCeremonySettings(true)}><Play size={16}/> {ceremonyPublished?'Actualizar presentación':'Presentar video'}</button>
+          {ceremonyPublished && videoEmbedUrl(ceremonyUrl) && <div className="ceremony-video"><iframe src={videoEmbedUrl(ceremonyUrl)} title="Video de la ceremonia" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen/></div>}
+          {ceremonyMessage&&<div className="notice">{ceremonyMessage}</div>}
         </div>}
         {adminError&&<div className="notice error"><AlertCircle size={16}/>{adminError}</div>}
       </div>}
     </section>}
 
-    <footer><span>✦</span> THE PIÑAS FAMILY AWARDS 2026 <span>✦</span><button onClick={()=>setPage('admin')}>Admin</button></footer>
+    <footer><span>✦</span> THE PIÑAS FAMILY AWARDS 2026 <span>✦</span></footer>
   </main>
 }
 
