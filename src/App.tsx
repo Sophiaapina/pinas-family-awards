@@ -675,7 +675,7 @@ export default function App() {
       <div className="voter-progress-card">
         <div className="voter-progress-top"><span>AVANCE DE VOTACIONES</span><b>{loading ? '—' : voterPercentage + '%'}</b></div>
         <div className="voter-progress-track"><span style={{width: voterPercentage + '%'}}/></div>
-        <p>{loading ? 'Consultando votos…' : <><strong>{counts.voted} de {participants.length}</strong> personas ya votaron · <strong>{counts.pending}</strong> pendientes</>}</p>
+        <p>{loading ? 'Consultando votos…' : <><strong>{counts.voted} de {eligibleVoters.length}</strong> personas ya votaron · <strong>{counts.pending}</strong> pendientes</>}</p>
         <div className="voter-deadline">⏳ LAS VOTACIONES CIERRAN EL <strong>19 DE DICIEMBRE</strong></div>
       </div>
       <p className="invitation-note">Una noche para celebrar nuestras historias, nuestras ocurrencias y a las estrellas de esta familia.</p>
@@ -692,12 +692,12 @@ export default function App() {
       <div className="voter-progress-card home-voter-progress">
         <div className="voter-progress-top"><span>AVANCE DE VOTACIONES</span><b>{loading ? '—' : voterPercentage + '%'}</b></div>
         <div className="voter-progress-track"><span style={{width: voterPercentage + '%'}}/></div>
-        <p>{loading ? 'Consultando votos…' : <><strong>{counts.voted} de {participants.length}</strong> personas ya votaron · <strong>{counts.pending}</strong> pendientes</>}</p>
+        <p>{loading ? 'Consultando votos…' : <><strong>{counts.voted} de {eligibleVoters.length}</strong> personas ya votaron · <strong>{counts.pending}</strong> pendientes</>}</p>
         <div className="voter-deadline">⏳ LAS VOTACIONES CIERRAN EL <strong>19 DE DICIEMBRE</strong></div>
       </div>
       <div className="countdown-panel"><span className="countdown-label">LA GRAN NOCHE · 25 DICIEMBRE 2026</span><div className="countdown-grid"><div><b>{countdownDays}</b><small>DÍAS</small></div><div><b>{String(countdownHours).padStart(2,'0')}</b><small>HORAS</small></div><div><b>{String(countdownMinutes).padStart(2,'0')}</b><small>MIN</small></div><div><b>{String(countdownSeconds).padStart(2,'0')}</b><small>SEG</small></div></div><span className="countdown-foot">La alfombra roja nos espera</span></div>
       <div className="rule-chips"><span>✦ Adultos con adultos</span><span>✦ Niños con niños</span><span>✦ Sin autovoto</span></div>
-      <div className="section-heading"><div><small>PRIMER PASO</small><h2>¿Quién eres?</h2></div><span className="tiny-count">{counts.voted}/30 han votado</span></div>
+      <div className="section-heading"><div><small>PRIMER PASO</small><h2>¿Quién eres?</h2></div><span className="tiny-count">{counts.voted}/{eligibleVoters.length} han votado</span></div>
       {loading ? <div className="loading">Preparando la gala…</div> : <div className="families">
         {grouped.filter(group=>group.people.some(person=>person.can_vote !== false)).map(group=><div className="family-card" key={group.key}>
           <div className="family-title"><h3>{group.title}</h3><span>{group.people.filter(p=>p.can_vote !== false && p.has_voted).length}/{group.people.filter(p=>p.can_vote !== false).length}</span></div>
@@ -826,8 +826,8 @@ export default function App() {
           <button className={adminTab==='ceremonia'?'active':''} onClick={()=>setAdminTab('ceremonia')}><Film size={16}/> Ceremonia</button>
         </nav>
         {adminTab==='resumen' && <>
-          <div className="stats"><div><strong>{counts.voted}</strong><span>Ya votaron</span></div><div><strong>{counts.pending}</strong><span>Pendientes</span></div><div><strong>{participants.length}</strong><span>Participantes</span></div></div>
-          <div className="progress-track"><div style={{width:`${participants.length?counts.voted/participants.length*100:0}%`}}/></div>
+          <div className="stats"><div><strong>{counts.voted}</strong><span>Ya votaron</span></div><div><strong>{counts.pending}</strong><span>Pendientes</span></div><div><strong>{eligibleVoters.length}</strong><span>Personas que pueden votar</span></div></div>
+          <div className="progress-track"><div style={{width:`${eligibleVoters.length?counts.voted/eligibleVoters.length*100:0}%`}}/></div>
           <div className="dashboard-actions"><h2>Participación por familia</h2><button onClick={async()=>{await loadData();await loadAdminVotes()}}><RefreshCw size={14}/> Actualizar</button></div>
           {grouped.filter(g=>g.people.some(p=>p.can_vote !== false)).map(g=>{const voters=g.people.filter(p=>p.can_vote !== false);return <div className="admin-family" key={g.key}><h3>{g.title} <small>{voters.filter(p=>p.has_voted).length}/{voters.length}</small></h3>{voters.map(p=><div className="admin-person" key={p.id}><span>{p.name}</span><span className={p.has_voted?'status-done':'status-pending'}>{p.has_voted?'✓ Voto recibido':'Pendiente'}</span></div>)}</div>})}
         </>}
