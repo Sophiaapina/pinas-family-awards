@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2, Film, Play, Save, Trash2 } from 'lucide-react'
+import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2, Film, Play, Save, Trash2, Printer, Award } from 'lucide-react'
 import { isConfigured, supabase } from './supabase'
 
 type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean; can_vote?: boolean; photo_url?: string | null; selfie_photo_url?: string | null; favorite_family_photo_url?: string | null }
@@ -7,7 +7,8 @@ type Category = { id: string; name: string; description: string; group_type: 'ad
 type FamilyMemoryPhoto = { id: string; participant_id: string; storage_path: string; name: string; url: string; mediaType: 'image' | 'video' }
 type Selection = Record<string, string>
 type AdminVote = { category_id: string; candidate_id: string; total: number }
-type AdminTab = 'resumen' | 'resultados' | 'participantes' | 'premios' | 'compartir' | 'ceremonia'
+type AdminTab = 'resumen' | 'resultados' | 'distinciones' | 'participantes' | 'premios' | 'compartir' | 'ceremonia'
+type Distinction = { id: string; title: string; description: string; metricLabel: string; winnerIds: string[]; score: number }
 
 const familyOrder = ['Vega', 'Frías', 'Hach', 'Piña 1', 'Ibarra', 'Piña 2', 'Extras']
 const familyNames: Record<string,string> = {
@@ -58,6 +59,8 @@ export default function App() {
   const [adminError, setAdminError] = useState('')
   const [adminVotes, setAdminVotes] = useState<AdminVote[]>([])
   const [adminTab, setAdminTab] = useState<AdminTab>('resumen')
+  const [distinctionOverrides, setDistinctionOverrides] = useState<Record<string,string>>(() => { try { return JSON.parse(localStorage.getItem('pinas-awards-distinction-winners') || '{}') as Record<string,string> } catch { return {} } })
+  const [revealedDistinctionIndex, setRevealedDistinctionIndex] = useState(-1)
   const [manualAwardName, setManualAwardName] = useState('')
   const [manualAwardDescription, setManualAwardDescription] = useState('')
   const [manualAwardWinnerId, setManualAwardWinnerId] = useState('')
@@ -263,13 +266,72 @@ export default function App() {
     return result
   }, [categories, participants, adminVotes])
 
+  const extraordinaryDistinctions = useMemo<Distinction[]>(() => {
+    const principal = categories.filter(category => !category.is_manual && (category.group_type === 'adult' || category.group_type === 'child'))
+    const stats = participants.map(person => {
+      const entries = principal.map(category => ({
+        categoryId: category.id,
+        total: adminVotes.find(vote => vote.category_id === category.id && vote.candidate_id === person.id)?.total || 0,
+        leader: Math.max(0, ...participants.filter(candidate => candidate.age_group === person.age_group).map(candidate =>
+          adminVotes.find(vote => vote.category_id === category.id && vote.candidate_id === candidate.id)?.total || 0
+        ))
+      }))
+      const mentioned = entries.filter(entry => entry.total > 0)
+      const ranks = mentioned.map(entry => {
+        const values = participants.filter(candidate => candidate.age_group === person.age_group).map(candidate =>
+          adminVotes.find(vote => vote.category_id === entry.categoryId && vote.candidate_id === candidate.id)?.total || 0
+        ).sort((a,b) => b-a)
+        return values.indexOf(entry.total) + 1
+      })
+      const totalVotes = entries.reduce((sum, entry) => sum + entry.total, 0)
+      const peakVotes = Math.max(0, ...entries.map(entry => entry.total))
+      return {
+        person, totalVotes, categoryCount: mentioned.length,
+        firstPlaces: ranks.filter(rank => rank === 1).length,
+        secondPlaces: ranks.filter(rank => rank === 2).length,
+        topThree: ranks.filter(rank => rank <= 3).length,
+        twoPlus: mentioned.filter(entry => entry.total >= 2).length,
+        peakVotes,
+        relativeMentions: mentioned.filter(entry => entry.leader > 0 && entry.total / entry.leader >= .25).length,
+        concentration: totalVotes ? peakVotes / totalVotes : 0
+      }
+    })
+    const best = (metric: (item: typeof stats[number]) => number) => {
+      const target = Math.max(0, ...stats.map(metric).filter(Number.isFinite))
+      return stats.filter(item => metric(item) === target && target > 0).map(item => item.person.id)
+    }
+    const max = (metric: (item: typeof stats[number]) => number) => Math.max(0,...stats.map(metric))
+    return [
+      { id:'mas-mencionado', title:'El Más Mencionado', description:'Quien acumuló más votos sumando los premios principales de adultos y niños.', metricLabel:'Votos totales', winnerIds:best(item=>item.totalVotes), score:max(item=>item.totalVotes) },
+      { id:'omnipresente', title:'El Omnipresente', description:'Quien recibió al menos un voto en más categorías diferentes.', metricLabel:'Categorías con votos', winnerIds:best(item=>item.categoryCount), score:max(item=>item.categoryCount) },
+      { id:'favorito', title:'El Favorito de la Familia', description:'Quien quedó en primer lugar en más categorías. Los empates también cuentan.', metricLabel:'Primeros lugares', winnerIds:best(item=>item.firstPlaces), score:max(item=>item.firstPlaces) },
+      { id:'consentido', title:'El Consentido de Todos', description:'Quien consiguió votos en más categorías distintas con al menos dos votos recibidos.', metricLabel:'Categorías con 2+ votos', winnerIds:best(item=>item.twoPlus), score:max(item=>item.twoPlus) },
+      { id:'sorpresa', title:'La Sorpresa del Año', description:'Quien alcanzó la mayor cantidad de votos en una sola categoría.', metricLabel:'Mayor cantidad en una categoría', winnerIds:best(item=>item.peakVotes), score:max(item=>item.peakVotes) },
+      { id:'todoterreno', title:'El Todoterreno', description:'Quien apareció entre los tres primeros lugares en más categorías.', metricLabel:'Apariciones en top 3', winnerIds:best(item=>item.topThree), score:max(item=>item.topThree) },
+      { id:'casi-casi', title:'El Casi Casi', description:'Quien acumuló más segundos lugares en las votaciones.', metricLabel:'Segundos lugares', winnerIds:best(item=>item.secondPlaces), score:max(item=>item.secondPlaces) },
+      { id:'constante', title:'El Más Constante', description:'Quien mantuvo apoyo en más categorías diferentes, con dos votos o más en cada una.', metricLabel:'Categorías con apoyo constante', winnerIds:best(item=>item.twoPlus), score:max(item=>item.twoPlus) },
+      { id:'diferente', title:'El Más Diferente', description:'Quien recibió una proporción relevante de los votos líderes en más categorías (al menos 25% del primer lugar).', metricLabel:'Categorías con presencia relativa', winnerIds:best(item=>item.relativeMentions), score:max(item=>item.relativeMentions) },
+      { id:'misterio', title:'El Misterio Familiar', description:'Quien concentró la mayor parte de sus votos en una sola categoría.', metricLabel:'Concentración en una categoría', winnerIds:best(item=>item.concentration), score:max(item=>item.concentration) }
+    ]
+  }, [categories, participants, adminVotes])
+
+  const resolvedDistinctions = useMemo(() => extraordinaryDistinctions.map(item => {
+    const overrideId = distinctionOverrides[item.id]
+    const winnerIds = overrideId ? [overrideId] : item.winnerIds
+    return { ...item, winnerIds, winners: winnerIds.map(id => participants.find(person => person.id === id)).filter((person): person is Participant => !!person) }
+  }), [extraordinaryDistinctions, distinctionOverrides, participants])
+
+  useEffect(() => {
+    try { localStorage.setItem('pinas-awards-distinction-winners', JSON.stringify(distinctionOverrides)) } catch { /* El navegador puede bloquear el almacenamiento local. */ }
+  }, [distinctionOverrides])
+
   const ceremonyFlow = useMemo(() => {
     const ordered = [...categories].sort((a,b)=>a.sort_order-b.sort_order)
     const adults = ordered.filter(c=>c.group_type==='adult')
     const children = ordered.filter(c=>c.group_type==='child')
     const specials = ordered.filter(c=>c.group_type==='mixed')
     const midpoint = Math.ceil(adults.length/2)
-    const flow: ({type:'section';title:string;subtitle:string;icon:string}|{type:'category';category:Category}|{type:'memory'})[] = []
+    const flow: ({type:'section';title:string;subtitle:string;icon:string}|{type:'category';category:Category}|{type:'memory'}|{type:'distinctions'})[] = []
     let awardCount = 0
     const addCategory = (category:Category) => {
       flow.push({type:'category',category})
@@ -285,6 +347,7 @@ export default function App() {
     adults.slice(midpoint).forEach(addCategory)
     section('Premios especiales','Reconocimientos únicos para toda la familia','✨')
     specials.forEach(addCategory)
+    flow.push({type:'distinctions'})
     return flow
   },[categories,familyMemoryPhotos.length])
   const ceremonyFinalIndex = 2 + ceremonyFlow.length
@@ -820,6 +883,7 @@ export default function App() {
         <nav className="admin-menu">
           <button className={adminTab==='resumen'?'active':''} onClick={()=>setAdminTab('resumen')}><ClipboardList size={16}/> Resumen</button>
           <button className={adminTab==='resultados'?'active':''} onClick={()=>setAdminTab('resultados')}><ChartNoAxesCombined size={16}/> Resultados</button>
+          <button className={adminTab==='distinciones'?'active':''} onClick={()=>setAdminTab('distinciones')}><Award size={16}/> Distinciones</button>
           <button className={adminTab==='participantes'?'active':''} onClick={()=>setAdminTab('participantes')}><PartyPopper size={16}/> Fotos</button>
           <button className={adminTab==='premios'?'active':''} onClick={()=>setAdminTab('premios')}><Trophy size={16}/> Premios manuales</button>
           <button className={adminTab==='compartir'?'active':''} onClick={()=>setAdminTab('compartir')}><Link2 size={16}/> Compartir</button>
@@ -847,7 +911,28 @@ export default function App() {
             </div>
           })}
         </div>}
-        {adminTab==='premios' && <div className="admin-results">
+        {adminTab==='distinciones' && <div className="admin-results">
+           <div className="dashboard-actions"><h2>Distinciones extraordinarias</h2><button onClick={()=>window.print()}><Printer size={15}/> Imprimir / Guardar PDF</button></div>
+           <p className="privacy-note">Los cálculos consideran los votos de los premios principales de adultos y niños; excluyen premios manuales y menciones honoríficas. Los cambios manuales se guardan automáticamente en este navegador y se reflejan en la ceremonia de este dispositivo.</p>
+           <div className="distinctions-print-area">
+             <div className="distinctions-print-heading"><p>THE PIÑAS FAMILY AWARDS · 2026</p><h2>Distinciones extraordinarias</h2><span>Navidad Piña · 25 de diciembre de 2026</span></div>
+             {resolvedDistinctions.map((item,index)=>{
+               const selectedId=distinctionOverrides[item.id]||''
+               return <div className="admin-result-card distinction-admin-card" key={item.id}>
+                 <div className="distinction-admin-top"><span className="result-type">DISTINCIÓN {index+1} DE {resolvedDistinctions.length}</span><b>{item.metricLabel}: {item.id==='misterio' ? Math.round(item.score*100)+'%' : item.score}</b></div>
+                 <h3>{item.title}</h3><p>{item.description}</p>
+                 <div className="distinction-admin-winners">{item.winners.length ? item.winners.map(person=><div className="distinction-admin-winner" key={person.id}>{person.photo_url ? <img src={person.photo_url} alt={person.name}/> : <span className="distinction-avatar">{person.name.slice(0,1)}</span>}<strong>{person.name}</strong></div>) : <span className="admin-no-winner">Sin resultado todavía</span>}</div>
+                 <label className="distinction-override-label">Ajustar ganador (opcional)
+                   <select className="admin-input" value={selectedId} onChange={event=>setDistinctionOverrides(current=>{const next={...current};if(event.target.value)next[item.id]=event.target.value;else delete next[item.id];return next})}>
+                     <option value="">Automático · conservar resultado calculado</option>
+                     {participants.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+                   </select>
+                 </label>
+               </div>
+             })}
+           </div>
+         </div>}
+         {adminTab==='premios' && <div className="admin-results">
           <div className="dashboard-actions"><h2>Crear un premio especial</h2><span className="result-type">SIN VOTACIÓN</span></div>
           <p className="privacy-note">Agrega categorías extraordinarias, asigna directamente a la persona ganadora y sube la foto que quieres mostrar al abrir el sobre. Estos premios no aparecen en la boleta.</p>
           <div className="admin-result-card" style={{display:'grid',gap:12}}>
@@ -966,6 +1051,19 @@ export default function App() {
             <p className="award-memory-closing">Lo mejor de esta familia es todo lo que vivimos juntos.</p>
           </div>
         }
+        if (item.type === 'distinctions') return <div className="award-extraordinary-screen" key="extraordinary-distinctions">
+          <p className="award-cinema-kicker">THE PIÑAS FAMILY AWARDS · 2026</p><h1>Distinciones extraordinarias</h1>
+          <p className="award-extraordinary-subtitle">Diez reconocimientos especiales · Una sola pantalla · Revelados uno por uno</p>
+          <div className="award-extraordinary-grid">{resolvedDistinctions.map((distinction,index)=>{
+            const isRevealed=index<=revealedDistinctionIndex, isCurrent=index===revealedDistinctionIndex
+            return <div className={'award-extraordinary-card'+(isRevealed?' is-revealed':'')+(isCurrent?' is-current':'')} key={distinction.id}>
+              <small>DISTINCIÓN {index+1}</small><h2>{distinction.title}</h2>
+              {isRevealed ? <div className="award-extraordinary-winner">{distinction.winners.map(person=><span key={person.id}>{person.photo_url?<img src={person.photo_url} alt=""/>:<i>{person.name.slice(0,1)}</i>}<b>{person.name}</b></span>)}</div> : <div className="award-extraordinary-hidden">✦ <span>POR REVELAR</span></div>}
+            </div>
+          })}</div>
+          <p className="award-extraordinary-progress">{Math.max(0,revealedDistinctionIndex+1)} de {resolvedDistinctions.length} distinciones reveladas</p>
+          {revealedDistinctionIndex<resolvedDistinctions.length-1 ? <button className="award-extraordinary-next" onClick={()=>{setRevealedDistinctionIndex(index=>index+1);playCeremonySound('reveal')}}>{revealedDistinctionIndex<0?'Revelar primera distinción':'Revelar siguiente distinción'} →</button> : <p className="award-extraordinary-complete">¡Todas las distinciones han sido reveladas!</p>}
+        </div>
         const cat = item.category
         const winner = ceremonyWinners[cat.id]
         const person = winner?.person
@@ -997,7 +1095,7 @@ export default function App() {
       </div>}
       <footer className="award-cinema-controls">
         <button disabled={presentationIndex<=0} onClick={()=>{setPresentationIndex(i=>i-1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false)}}>← Anterior</button>
-        {presentationIndex===0 ? <button className="award-control-main" onClick={()=>{setPresentationIndex(1);setEnvelopeOpen(false);playCeremonySound('open')}}>Ver nuestros recuerdos →</button> : presentationIndex===1 ? <button className="award-control-main" onClick={()=>{setPresentationIndex(2);setEnvelopeOpen(false);playCeremonySound('open')}}>Comenzar la gala →</button> : presentationIndex<ceremonyFinalIndex && (ceremonyFlow[presentationIndex-2]?.type==='section' || ceremonyFlow[presentationIndex-2]?.type==='memory') ? <button className="award-control-main" onClick={()=>{setPresentationIndex(i=>i+1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);playCeremonySound('open')}}>Continuar →</button> : presentationIndex<ceremonyFinalIndex && envelopeOpen ? <button className="award-control-main" onClick={()=>{setPresentationIndex(i=>i+1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);playCeremonySound('open')}}>Siguiente →</button> : null}
+        {presentationIndex===0 ? <button className="award-control-main" onClick={()=>{setPresentationIndex(1);setEnvelopeOpen(false);playCeremonySound('open')}}>Ver nuestros recuerdos →</button> : presentationIndex===1 ? <button className="award-control-main" onClick={()=>{setPresentationIndex(2);setEnvelopeOpen(false);playCeremonySound('open')}}>Comenzar la gala →</button> : presentationIndex<ceremonyFinalIndex && (ceremonyFlow[presentationIndex-2]?.type==='section' || ceremonyFlow[presentationIndex-2]?.type==='memory') ? <button className="award-control-main" onClick={()=>{if(ceremonyFlow[presentationIndex-1]?.type==='distinctions')setRevealedDistinctionIndex(-1);setPresentationIndex(i=>i+1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);playCeremonySound('open')}}>Continuar →</button> : presentationIndex<ceremonyFinalIndex && ceremonyFlow[presentationIndex-2]?.type==='distinctions' ? revealedDistinctionIndex>=resolvedDistinctions.length-1 ? <button className="award-control-main" onClick={()=>{setPresentationIndex(i=>i+1);playCeremonySound('open')}}>Ver gran final →</button> : null : presentationIndex<ceremonyFinalIndex && envelopeOpen ? <button className="award-control-main" onClick={()=>{setPresentationIndex(i=>i+1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);playCeremonySound('open')}}>Siguiente →</button> : null}
         <button className="award-exit" onClick={()=>{setCeremonyFullscreen(false);setPresentationIndex(-1);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);stopCeremonyMusic();if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{})}}>Salir de pantalla completa ✕</button>
       </footer>
     </section>}
