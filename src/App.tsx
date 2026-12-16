@@ -306,12 +306,13 @@ export default function App() {
         ))
       }))
       const mentioned = entries.filter(entry => entry.total > 0)
-      const ranks = mentioned.map(entry => {
+      const rankedEntries = mentioned.map(entry => {
         const values = participants.filter(candidate => candidate.age_group === person.age_group).map(candidate =>
           adminVotes.find(vote => vote.category_id === entry.categoryId && vote.candidate_id === candidate.id)?.total || 0
         ).sort((a,b) => b-a)
-        return values.indexOf(entry.total) + 1
+        return { ...entry, rank: values.indexOf(entry.total) + 1 }
       })
+      const ranks = rankedEntries.map(entry => entry.rank)
       const totalVotes = entries.reduce((sum, entry) => sum + entry.total, 0)
       const peakVotes = Math.max(0, ...entries.map(entry => entry.total))
       return {
@@ -321,14 +322,12 @@ export default function App() {
         topThree: ranks.filter(rank => rank <= 3).length,
         twoPlus: mentioned.filter(entry => entry.total >= 2).length,
         peakVotes,
-        relativeMentions: mentioned.filter(entry => entry.leader > 0 && entry.total / entry.leader >= .25).length,
         strongMentions: mentioned.filter(entry => entry.leader > 0 && entry.total / entry.leader >= .5).length,
-        concentration: totalVotes ? peakVotes / totalVotes : 0
+        outsideTopThree: rankedEntries.filter(entry => entry.rank >= 4).length
       }
     })
-    // Para las 10 distinciones se favorece la variedad: nadie queda vetado,
-    // pero si alguien ya ganó dos extras, se considera a otra persona con un resultado cercano.
-    // Los empates reales en el primer lugar siempre conservan a todos sus ganadores.
+    // Indicadores distintos para que las diez menciones no midan lo mismo.
+    // Se permite repetir, pero se favorece a otras personas con resultados cercanos.
     const extraWinCounts = new Map<string,number>()
     const max = (metric: (item: typeof stats[number]) => number) => Math.max(0,...stats.map(metric))
     const varied = (metric: (item: typeof stats[number]) => number) => {
@@ -337,7 +336,7 @@ export default function App() {
       const leaders=stats.filter(item=>metric(item)===target)
       let selected=leaders
       if(leaders.length===1 && (extraWinCounts.get(leaders[0].person.id)||0)>=2){
-        const alternatives=stats.filter(item=>item.person.id!==leaders[0].person.id && metric(item)>0 && metric(item)>=target*0.65)
+        const alternatives=stats.filter(item=>item.person.id!==leaders[0].person.id && metric(item)>0 && metric(item)>=target*.65)
         if(alternatives.length){
           const fewest=Math.min(...alternatives.map(item=>extraWinCounts.get(item.person.id)||0))
           const lessRepeated=alternatives.filter(item=>(extraWinCounts.get(item.person.id)||0)===fewest)
@@ -348,17 +347,32 @@ export default function App() {
       selected.forEach(item=>extraWinCounts.set(item.person.id,(extraWinCounts.get(item.person.id)||0)+1))
       return selected.map(item=>item.person.id)
     }
+    const scoreFor = (ids: string[], metric: (item: typeof stats[number]) => number) =>
+      Math.max(0,...stats.filter(item=>ids.includes(item.person.id)).map(metric))
+    const mostMentioned=varied(item=>item.totalVotes)
+    const omnipresent=varied(item=>item.categoryCount)
+    const favorite=varied(item=>item.firstPlaces)
+    const consented=varied(item=>item.strongMentions)
+    const surprise=varied(item=>item.peakVotes)
+    const allRounder=varied(item=>item.topThree)
+    const almost=varied(item=>item.secondPlaces)
+    const constant=varied(item=>item.twoPlus)
+    const different=varied(item=>item.outsideTopThree)
+    // El Misterio premia el extremo contrario: menos votos totales, pero al menos uno.
+    const eligibleMystery=stats.filter(item=>item.totalVotes>0)
+    const fewestMentions=eligibleMystery.length?Math.min(...eligibleMystery.map(item=>item.totalVotes)):0
+    const mystery=eligibleMystery.filter(item=>item.totalVotes===fewestMentions).map(item=>item.person.id)
     return [
-      { id:'mas-mencionado', title:'El Más Mencionado', description:'Quien acumuló más votos sumando los premios principales de adultos y niños.', metricLabel:'Votos totales', winnerIds:varied(item=>item.totalVotes), score:max(item=>item.totalVotes) },
-      { id:'omnipresente', title:'El Omnipresente', description:'Quien recibió al menos un voto en más categorías diferentes.', metricLabel:'Categorías con votos', winnerIds:varied(item=>item.categoryCount), score:max(item=>item.categoryCount) },
-      { id:'favorito', title:'El Favorito de la Familia', description:'Quien quedó en primer lugar en más categorías. Los empates también cuentan.', metricLabel:'Primeros lugares', winnerIds:varied(item=>item.firstPlaces), score:max(item=>item.firstPlaces) },
-      { id:'consentido', title:'El Consentido de Todos', description:'Quien estuvo más cerca de alcanzar al líder en distintas categorías: recibió al menos la mitad de los votos del primer lugar.', metricLabel:'Categorías a mitad del primer lugar', winnerIds:varied(item=>item.strongMentions), score:max(item=>item.strongMentions) },
-      { id:'sorpresa', title:'La Sorpresa del Año', description:'Quien alcanzó la mayor cantidad de votos en una sola categoría.', metricLabel:'Mayor cantidad en una categoría', winnerIds:varied(item=>item.peakVotes), score:max(item=>item.peakVotes) },
-      { id:'todoterreno', title:'El Todoterreno', description:'Quien apareció entre los tres primeros lugares en más categorías.', metricLabel:'Apariciones en top 3', winnerIds:varied(item=>item.topThree), score:max(item=>item.topThree) },
-      { id:'casi-casi', title:'El Casi Casi', description:'Quien acumuló más segundos lugares en las votaciones.', metricLabel:'Segundos lugares', winnerIds:varied(item=>item.secondPlaces), score:max(item=>item.secondPlaces) },
-      { id:'constante', title:'El Más Constante', description:'Quien mantuvo apoyo en más categorías diferentes, con dos votos o más en cada una.', metricLabel:'Categorías con apoyo constante', winnerIds:varied(item=>item.twoPlus), score:max(item=>item.twoPlus) },
-      { id:'diferente', title:'El Más Diferente', description:'Quien recibió una proporción relevante de los votos líderes en más categorías (al menos 25% del primer lugar).', metricLabel:'Categorías con presencia relativa', winnerIds:varied(item=>item.relativeMentions), score:max(item=>item.relativeMentions) },
-      { id:'misterio', title:'El Misterio Familiar', description:'Quien concentró la mayor parte de sus votos en una sola categoría.', metricLabel:'Concentración en una categoría', winnerIds:varied(item=>item.concentration), score:max(item=>item.concentration) }
+      { id:'mas-mencionado', title:'El Más Mencionado', description:'Quien acumuló más votos sumando todos los premios principales.', metricLabel:'Votos totales', winnerIds:mostMentioned, score:scoreFor(mostMentioned,item=>item.totalVotes) },
+      { id:'omnipresente', title:'El Omnipresente', description:'Quien recibió al menos un voto en más categorías diferentes.', metricLabel:'Categorías con votos', winnerIds:omnipresent, score:scoreFor(omnipresent,item=>item.categoryCount) },
+      { id:'favorito', title:'El Favorito de la Familia', description:'Quien quedó en primer lugar en más categorías. Los empates también cuentan.', metricLabel:'Primeros lugares', winnerIds:favorite, score:scoreFor(favorite,item=>item.firstPlaces) },
+      { id:'consentido', title:'El Consentido de Todos', description:'Quien recibió al menos la mitad de los votos del líder en más categorías.', metricLabel:'Menciones fuertes', winnerIds:consented, score:scoreFor(consented,item=>item.strongMentions) },
+      { id:'sorpresa', title:'La Sorpresa del Año', description:'Quien alcanzó su mayor cantidad de votos dentro de una sola categoría.', metricLabel:'Mayor cantidad en una categoría', winnerIds:surprise, score:scoreFor(surprise,item=>item.peakVotes) },
+      { id:'todoterreno', title:'El Todoterreno', description:'Quien apareció entre los tres primeros lugares en más categorías.', metricLabel:'Apariciones en top 3', winnerIds:allRounder, score:scoreFor(allRounder,item=>item.topThree) },
+      { id:'casi-casi', title:'El Casi Casi', description:'Quien acumuló más segundos lugares.', metricLabel:'Segundos lugares', winnerIds:almost, score:scoreFor(almost,item=>item.secondPlaces) },
+      { id:'constante', title:'El Más Constante', description:'Quien recibió dos votos o más en más categorías.', metricLabel:'Categorías con 2+ votos', winnerIds:constant, score:scoreFor(constant,item=>item.twoPlus) },
+      { id:'diferente', title:'El Más Diferente', description:'Quien recibió votos en más categorías sin quedar entre los tres primeros: menciones inesperadas.', metricLabel:'Menciones fuera del top 3', winnerIds:different, score:scoreFor(different,item=>item.outsideTopThree) },
+      { id:'misterio', title:'El Misterio Familiar', description:'Quien recibió menos votos en total entre las personas que sí tuvieron al menos una mención.', metricLabel:'Menos votos totales', winnerIds:mystery, score:fewestMentions }
     ]
   }, [categories, participants, adminVotes])
 
@@ -1224,7 +1238,7 @@ export default function App() {
             const isRevealed=index<=revealedDistinctionIndex, isCurrent=index===revealedDistinctionIndex
             return <div className={'award-extraordinary-card'+(isRevealed?' is-revealed':'')+(isCurrent?' is-current':'')} key={distinction.id}>
               <small>DISTINCIÓN {index+1}</small><h2>{distinction.title}</h2>
-              {isRevealed ? <div className="award-extraordinary-winner">{distinction.winners.map(person=><span key={person.id}>{person.photo_url?<img src={person.photo_url} alt=""/>:<i>{person.name.slice(0,1)}</i>}<b>{person.name}</b></span>)}</div> : <div className="award-extraordinary-hidden">✦ <span>POR REVELAR</span></div>}
+              {isRevealed ? <div className="award-extraordinary-winner">{distinction.winners.map(person=><span className={distinction.winners.length>1?'award-extraordinary-co-winner':''} key={person.id}>{(person.photo_url||person.selfie_photo_url)?<img src={person.photo_url||person.selfie_photo_url} alt={person.name}/>:<i>{person.name.slice(0,1)}</i>}<b>{person.name}</b></span>)}</div> : <div className="award-extraordinary-hidden">✦ <span>POR REVELAR</span></div>}
             </div>
           })}</div>
           <p className="award-extraordinary-progress">{Math.max(0,revealedDistinctionIndex+1)} de {resolvedDistinctions.length} distinciones reveladas</p>
