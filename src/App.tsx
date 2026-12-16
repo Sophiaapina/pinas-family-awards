@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2, Film, Play, Save } from 'lucide-react'
+import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2, Film, Play, Save, Trash2 } from 'lucide-react'
 import { isConfigured, supabase } from './supabase'
 
 type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean; photo_url?: string | null; selfie_photo_url?: string | null; favorite_family_photo_url?: string | null }
@@ -71,6 +71,7 @@ export default function App() {
   const [adminLoading, setAdminLoading] = useState(false)
   const [photoBusy, setPhotoBusy] = useState<string | null>(null)
   const [memoryUploadBusy, setMemoryUploadBusy] = useState<string | null>(null)
+  const [memoryDeleteBusy, setMemoryDeleteBusy] = useState<string | null>(null)
   const [photoMessage, setPhotoMessage] = useState('')
   const [selfieFile, setSelfieFile] = useState<File | null>(null)
   const [familyPhotoFiles, setFamilyPhotoFiles] = useState<File[]>([])
@@ -322,6 +323,23 @@ export default function App() {
   const nextGroup = groupNames[groupIndex + 1] || null
 
 
+
+  async function deleteFamilyMemoryPhoto(photo: FamilyMemoryPhoto) {
+    if (memoryDeleteBusy) return
+    const confirmed = window.confirm('¿Eliminar definitivamente esta foto o video familiar? Ya no aparecerá en el álbum ni en la ceremonia.')
+    if (!confirmed) return
+    setMemoryDeleteBusy(photo.id); setPhotoMessage('')
+    const { error: rowError } = await supabase.from('family_memory_photos').delete().eq('id', photo.id)
+    if (rowError) {
+      setPhotoMessage('No se pudo eliminar el recuerdo. Verifica que ejecutaste el SQL de permisos para administración. ' + rowError.message)
+      setMemoryDeleteBusy(null)
+      return
+    }
+    const { error: storageError } = await supabase.storage.from('family-memories').remove([photo.storage_path])
+    setFamilyMemoryPhotos(current => current.filter(item => item.id !== photo.id))
+    setMemoryDeleteBusy(null)
+    setPhotoMessage(storageError ? 'El recuerdo se quitó del álbum y de la ceremonia, pero no se pudo borrar el archivo almacenado: ' + storageError.message : 'Recuerdo eliminado. Ya no aparecerá en el álbum ni en la ceremonia.')
+  }
 
   async function uploadExtraFamilyPhotos(person: Participant, files: FileList | null) {
     const selectedFiles = Array.from(files || [])
@@ -801,12 +819,12 @@ export default function App() {
             <b>{person.name}</b>
             <label className="photo-upload">{photoBusy===person.id?'Subiendo…':person.photo_url?'Cambiar foto':'Subir foto'}<input type="file" accept="image/png,image/jpeg,image/webp,image/heic" disabled={!!photoBusy} onChange={e=>uploadParticipantPhoto(person,e.target.files?.[0])}/></label>
           </div>)}</div></div>)}
-          <div className="submitted-photo-gallery"><h3>Fotos que ha compartido la familia</h3>
+          <div className="submitted-photo-gallery"><h3>Fotos que ha compartido la familia</h3><p className="privacy-note">Desde aquí puedes eliminar fotos o videos que no quieras incluir en el álbum ni en la ceremonia.</p>{photoMessage&&<p className="photo-message" role="status">{photoMessage}</p>}
             {participants.map(person=>{const photos=familyMemoryPhotos.filter(photo=>photo.participant_id===person.id);return <div className="submitted-person" key={person.id}>
               <div className="submitted-person-head">{person.selfie_photo_url?<img src={person.selfie_photo_url} alt=""/>:<span className="photo-placeholder">{person.name.slice(0,1)}</span>}<div><b>{person.name}</b><small>{photos.length} {photos.length===1?'foto familiar':'fotos familiares'} · {person.has_voted?'Ya votó':'Pendiente de votar'}</small></div></div>
               <label className="photo-upload extra-memory-upload">{memoryUploadBusy===person.id?'Subiendo fotos…':'＋ Agregar más fotos'}<input type="file" accept="image/png,image/jpeg,image/webp,image/heic" multiple disabled={!!memoryUploadBusy} onChange={e=>{void uploadExtraFamilyPhotos(person,e.target.files);e.currentTarget.value=''}}/></label>
               <div className="submitted-photos">{person.selfie_photo_url&&<figure><img src={person.selfie_photo_url} alt={'Selfie de '+person.name}/><figcaption>Su foto para la boleta</figcaption></figure>}
-                {photos.map(photo=><figure key={photo.id}><img src={photo.url} alt={'Recuerdo familiar de '+person.name}/><figcaption>Foto familiar</figcaption></figure>)}
+                {photos.map(photo=><figure key={photo.id}><div className="submitted-memory-preview">{photo.mediaType==='video'?<video src={photo.url} controls preload="metadata"/>:<img src={photo.url} alt={'Recuerdo familiar de '+person.name}/>}</div><figcaption>Foto familiar · {person.name}</figcaption><button type="button" className="memory-delete-button" disabled={!!memoryDeleteBusy} onClick={()=>void deleteFamilyMemoryPhoto(photo)}><Trash2 size={13}/>{memoryDeleteBusy===photo.id?'Eliminando…':'Eliminar recuerdo'}</button></figure>)}
                 {!person.selfie_photo_url&&!photos.length&&<p className="privacy-note">Aún no ha compartido fotos.</p>}
               </div>
             </div>})}
