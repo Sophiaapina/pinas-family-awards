@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2, Film, Play, Save, Trash2, Printer, Award } from 'lucide-react'
+import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2, Film, Play, Save, Trash2, Printer, Award, Download } from 'lucide-react'
 import { isConfigured, supabase } from './supabase'
 
 type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean; can_vote?: boolean; photo_url?: string | null; selfie_photo_url?: string | null; favorite_family_photo_url?: string | null }
@@ -9,6 +9,7 @@ type Selection = Record<string, string>
 type AdminVote = { category_id: string; candidate_id: string; total: number }
 type AdminTab = 'resumen' | 'resultados' | 'distinciones' | 'participantes' | 'premios' | 'compartir' | 'ceremonia'
 type Distinction = { id: string; title: string; description: string; metricLabel: string; winnerIds: string[]; score: number }
+type CertificateRecord = { id: string; kind: 'Premio principal' | 'Mención honorífica' | 'Mención extraordinaria'; title: string; description: string; person: Participant }
 
 const familyOrder = ['Vega', 'Frías', 'Hach', 'Piña 1', 'Ibarra', 'Piña 2', 'Extras']
 const familyNames: Record<string,string> = {
@@ -60,6 +61,10 @@ export default function App() {
   const [adminVotes, setAdminVotes] = useState<AdminVote[]>([])
   const [adminTab, setAdminTab] = useState<AdminTab>('resumen')
   const [distinctionOverrides, setDistinctionOverrides] = useState<Record<string,string>>(() => { try { return JSON.parse(localStorage.getItem('pinas-awards-distinction-winners') || '{}') as Record<string,string> } catch { return {} } })
+  const [nameDrafts, setNameDrafts] = useState<Record<string,string>>({})
+  const [nameSaveBusy, setNameSaveBusy] = useState<string | null>(null)
+  const [certificateBusy, setCertificateBusy] = useState(false)
+  const [certificateMessage, setCertificateMessage] = useState('')
   const [revealedDistinctionIndex, setRevealedDistinctionIndex] = useState(-1)
   const [manualAwardName, setManualAwardName] = useState('')
   const [manualAwardDescription, setManualAwardDescription] = useState('')
@@ -111,7 +116,7 @@ export default function App() {
     if (p.error || c.error) setMessage(p.error?.message || c.error?.message || 'No se pudieron cargar los datos.')
     else {
       const people = (p.data || []) as Participant[]
-      setParticipants(people); setCategories((c.data || []) as Category[])
+      setParticipants(people); setNameDrafts(Object.fromEntries(people.map(person=>[person.id,person.name]))); setCategories((c.data || []) as Category[])
       const { data: memoryRows } = await supabase.from('family_memory_photos').select('id,participant_id,storage_path')
       const signedPhotos = await Promise.all((memoryRows || []).map(async (photo: {id:string;participant_id:string;storage_path:string}) => {
         const { data } = await supabase.storage.from('family-memories').createSignedUrl(photo.storage_path, 60 * 60 * 6)
@@ -154,6 +159,11 @@ export default function App() {
   }, [participants])
   useEffect(() => { if (adminSession) { loadAdminVotes(); loadCeremonySettings() } }, [adminSession])
   useEffect(() => {
+    if(!adminSession)return
+    const timer=window.setInterval(()=>{void loadAdminVotes()},15000)
+    return ()=>window.clearInterval(timer)
+  },[adminSession])
+  useEffect(() => {
     if (!autoPlayCeremony) return
     const timer = window.setInterval(() => {
       setEnvelopeOpen(false)
@@ -172,6 +182,7 @@ export default function App() {
   }), [participants])
   const eligibleVoters = participants.filter(p => p.can_vote !== false)
   const voterPercentage = eligibleVoters.length ? Math.round((counts.voted / eligibleVoters.length) * 100) : 0
+  const votingClosed = eligibleVoters.length > 0 && counts.voted >= eligibleVoters.length
 
   useEffect(() => {
     if (!isConfigured) return
@@ -321,6 +332,26 @@ export default function App() {
     const winnerIds = overrideId ? [overrideId] : item.winnerIds
     return { ...item, winnerIds, winners: winnerIds.map(id => participants.find(person => person.id === id)).filter((person): person is Participant => !!person) }
   }), [extraordinaryDistinctions, distinctionOverrides, participants])
+
+  const certificateRecords = useMemo<CertificateRecord[]>(() => {
+    const records: CertificateRecord[] = []
+    categories.filter(category => !category.is_manual && (category.group_type === 'adult' || category.group_type === 'child')).forEach(category => {
+      const winner = ceremonyWinners[category.id]
+      if (winner) records.push({ id:'principal-'+category.id, kind:'Premio principal', title:category.name, description:category.description, person:winner.person })
+    })
+    categories.filter(category => !category.is_manual && category.group_type === 'mixed').forEach(category => {
+      const winner = ceremonyWinners[category.id]
+      if (winner) records.push({ id:'honorifica-'+category.id, kind:'Mención honorífica', title:category.name, description:category.description, person:winner.person })
+    })
+    categories.filter(category => category.is_manual).forEach(category => {
+      const winner = ceremonyWinners[category.id]
+      if (winner) records.push({ id:'manual-'+category.id, kind:'Mención extraordinaria', title:category.name, description:category.description || 'Reconocimiento especial asignado por la administración.', person:winner.person })
+    })
+    resolvedDistinctions.forEach(item => item.winners.forEach(person => records.push({
+      id:'extraordinaria-'+item.id+'-'+person.id, kind:'Mención extraordinaria', title:item.title, description:item.description, person
+    })))
+    return records
+  }, [categories, ceremonyWinners, resolvedDistinctions])
 
   useEffect(() => {
     try { localStorage.setItem('pinas-awards-distinction-winners', JSON.stringify(distinctionOverrides)) } catch { /* El navegador puede bloquear el almacenamiento local. */ }
@@ -553,6 +584,67 @@ export default function App() {
     else { setParticipants(current => current.map(p => p.id === person.id ? { ...p, photo_url: data.publicUrl } : p)); await loadData(); setPhotoMessage('Foto actualizada y sincronizada para ' + person.name + '.') }
     setPhotoBusy(null)
   }
+  async function saveParticipantName(person: Participant) {
+    const name = (nameDrafts[person.id] ?? person.name).trim().replace(/\\s+/g,' ')
+    if (!name) { setPhotoMessage('El nombre no puede quedar vacío.'); return }
+    if (name === person.name) { setPhotoMessage('El nombre de '+person.name+' no tuvo cambios.'); return }
+    setNameSaveBusy(person.id); setPhotoMessage('Guardando nombre…')
+    const { error } = await supabase.from('participants').update({ name }).eq('id',person.id)
+    if (error) setPhotoMessage('No se pudo actualizar el nombre: '+error.message)
+    else {
+      setParticipants(current=>current.map(item=>item.id===person.id?{...item,name}:item))
+      setNameDrafts(current=>({...current,[person.id]:name}))
+      setPhotoMessage('Nombre actualizado: '+name+'. Se conservaron sus votos y su identificador.')
+    }
+    setNameSaveBusy(null)
+  }
+
+  async function downloadCertificatePng(record: CertificateRecord) {
+    const canvas=document.createElement('canvas'); canvas.width=1600; canvas.height=1131
+    const ctx=canvas.getContext('2d'); if(!ctx) throw new Error('No se pudo preparar la imagen.')
+    const accent=record.kind==='Premio principal'?'#b57b17':record.kind==='Mención honorífica'?'#557b69':'#8b4b43'
+    ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,canvas.width,canvas.height)
+    ctx.strokeStyle=accent;ctx.lineWidth=9;ctx.strokeRect(28,28,1544,1075)
+    ctx.strokeStyle='#d8b66a';ctx.lineWidth=2;ctx.strokeRect(48,48,1504,1035);ctx.strokeRect(62,62,1476,1007)
+    ctx.textAlign='center';ctx.fillStyle=accent
+    ctx.font='600 28px Georgia';ctx.fillText('🍍  THE PIÑAS FAMILY AWARDS · 2026  🍍',800,125)
+    ctx.font='500 76px Georgia';ctx.fillText('CERTIFICADO',800,235)
+    ctx.font='600 25px Arial';ctx.letterSpacing='7px';ctx.fillText(record.kind.toLocaleUpperCase('es-MX'),800,292);ctx.letterSpacing='0px'
+    let photo:HTMLImageElement|null=null
+    if(record.person.photo_url){
+      try { photo=new Image();photo.crossOrigin='anonymous';photo.src=record.person.photo_url;await new Promise<void>((resolve,reject)=>{photo!.onload=()=>resolve();photo!.onerror=()=>reject(new Error('No se pudo cargar la fotografía'));});
+        ctx.save();ctx.beginPath();ctx.arc(800,430,88,0,Math.PI*2);ctx.clip();ctx.drawImage(photo,712,342,176,176);ctx.restore()
+      } catch { photo=null }
+    }
+    if(!photo){ctx.beginPath();ctx.arc(800,430,82,0,Math.PI*2);ctx.fillStyle='#f2e7cf';ctx.fill();ctx.fillStyle=accent;ctx.font='600 76px Georgia';ctx.fillText(record.person.name.split(' ').map(part=>part[0]).slice(0,2).join('').toUpperCase(),800,456)}
+    ctx.fillStyle='#51452f';ctx.font='26px Arial';ctx.fillText('SE OTORGA EL PRESENTE RECONOCIMIENTO A',800,570)
+    ctx.fillStyle=accent;ctx.font='italic 64px Georgia';ctx.fillText(record.person.name,800,665)
+    ctx.fillStyle='#b8a98c';ctx.fillRect(340,704,920,2)
+    ctx.fillStyle='#76684e';ctx.font='600 22px Arial';ctx.fillText('POR SU DISTINGUIDA PARTICIPACIÓN EN',800,760)
+    ctx.fillStyle=accent;ctx.font='500 48px Georgia'
+    const titleWords=record.title.split(' ');let titleLine='',titleLines:string[]=[]
+    titleWords.forEach(word=>{const test=titleLine?titleLine+' '+word:word;if(ctx.measureText(test).width>1250&&titleLine){titleLines.push(titleLine);titleLine=word}else titleLine=test});if(titleLine)titleLines.push(titleLine)
+    titleLines.slice(0,2).forEach((line,index)=>ctx.fillText(line,800,825+index*54))
+    ctx.fillStyle='#665b48';ctx.font='italic 21px Georgia'
+    const desc=record.description||'Por hacer de esta Navidad una celebración inolvidable.'
+    const words=desc.split(' ');let line='',lines:string[]=[]
+    words.forEach(word=>{const test=line?line+' '+word:word;if(ctx.measureText(test).width>1160&&line){lines.push(line);line=word}else line=test});if(line)lines.push(line)
+    lines.slice(0,2).forEach((value,index)=>ctx.fillText(value,800,925+index*30))
+    ctx.strokeStyle='#d6c9ae';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(350,1000);ctx.lineTo(1250,1000);ctx.stroke()
+    ctx.fillStyle='#74664c';ctx.font='22px Georgia';ctx.fillText('Navidad Piña',560,1045);ctx.fillText('25 de diciembre de 2026',1040,1045)
+    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('El navegador no pudo generar el PNG.')),'image/png'))
+    const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='Certificado-'+record.kind.replace(/\\s+/g,'-')+'-'+record.person.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9-]/gi,'-')+'.png';document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),2000)
+  }
+
+  async function downloadAllCertificates() {
+    if(!votingClosed){setCertificateMessage('Los certificados descargables se habilitan cuando hayan votado las '+eligibleVoters.length+' personas.');return}
+    if(!certificateRecords.length){setCertificateMessage('Todavía no hay ganadores para generar certificados.');return}
+    setCertificateBusy(true);setCertificateMessage('Generando '+certificateRecords.length+' certificados PNG…')
+    try { for(const record of certificateRecords){await downloadCertificatePng(record);await new Promise(resolve=>window.setTimeout(resolve,350))} setCertificateMessage('Listo: se solicitaron '+certificateRecords.length+' descargas PNG.') }
+    catch(error){setCertificateMessage(error instanceof Error?error.message:'No se pudieron generar todos los certificados.')}
+    setCertificateBusy(false)
+  }
+
   async function loadAdminVotes() {
     setAdminLoading(true)
     const { data, error } = await supabase.rpc('get_family_award_results')
@@ -885,7 +977,7 @@ export default function App() {
           <button className={adminTab==='resumen'?'active':''} onClick={()=>setAdminTab('resumen')}><ClipboardList size={16}/> Resumen</button>
           <button className={adminTab==='resultados'?'active':''} onClick={()=>setAdminTab('resultados')}><ChartNoAxesCombined size={16}/> Resultados</button>
           <button className={adminTab==='distinciones'?'active':''} onClick={()=>setAdminTab('distinciones')}><Award size={16}/> Distinciones</button>
-          <button className={adminTab==='participantes'?'active':''} onClick={()=>setAdminTab('participantes')}><PartyPopper size={16}/> Fotos</button>
+          <button className={adminTab==='participantes'?'active':''} onClick={()=>setAdminTab('participantes')}><PartyPopper size={16}/> Participantes y fotos</button>
           <button className={adminTab==='premios'?'active':''} onClick={()=>setAdminTab('premios')}><Trophy size={16}/> Premios manuales</button>
           <button className={adminTab==='compartir'?'active':''} onClick={()=>setAdminTab('compartir')}><Link2 size={16}/> Compartir</button>
           <button className={adminTab==='ceremonia'?'active':''} onClick={()=>setAdminTab('ceremonia')}><Film size={16}/> Ceremonia</button>
@@ -913,44 +1005,61 @@ export default function App() {
           })}
         </div>}
         {adminTab==='distinciones' && <div className="admin-results">
-           <div className="dashboard-actions"><h2>Distinciones extraordinarias</h2><button onClick={()=>window.print()}><Printer size={15}/> Imprimir / Guardar PDF</button></div>
-           <p className="privacy-note">Los cálculos consideran los votos de los premios principales de adultos y niños; excluyen premios manuales y menciones honoríficas. Los cambios manuales se guardan automáticamente en este navegador y se reflejan en la ceremonia de este dispositivo.</p>
-           <div className="distinctions-print-area">
-             <div className="distinctions-print-heading"><p>THE PIÑAS FAMILY AWARDS · 2026</p><h2>Certificados de distinciones</h2><span>Se imprimirá un certificado por cada ganador.</span></div>
-             {resolvedDistinctions.map((item,index)=>{
-               const selectedId=distinctionOverrides[item.id]||''
-               return <section className="distinction-print-group" key={item.id}>
-                 <div className="distinction-admin-controls">
-                   <div className="distinction-admin-top"><span className="result-type">DISTINCIÓN {index+1} DE {resolvedDistinctions.length}</span><b>{item.metricLabel}: {item.id==='misterio' ? Math.round(item.score*100)+'%' : item.score}</b></div>
-                   <p>{item.description}</p>
-                   <label className="distinction-override-label">Ajustar ganador (opcional)
-                     <select className="admin-input" value={selectedId} onChange={event=>setDistinctionOverrides(current=>{const next={...current};if(event.target.value)next[item.id]=event.target.value;else delete next[item.id];return next})}>
-                       <option value="">Automático · conservar resultado calculado</option>
-                       {participants.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
-                     </select>
-                   </label>
-                 </div>
-                 {item.winners.map(person=><article className="piña-certificate" key={person.id}>
-                   <span className="certificate-pineapple certificate-pineapple-tl">🍍</span><span className="certificate-pineapple certificate-pineapple-tr">🍍</span>
-                   <span className="certificate-pineapple certificate-pineapple-bl">🍍</span><span className="certificate-pineapple certificate-pineapple-br">🍍</span>
-                   <div className="certificate-inner-frame">
-                     <div className="certificate-kicker">THE PIÑAS FAMILY AWARDS · 2026</div>
-                     <div className="certificate-title">CERTIFICATE</div>
-                     <div className="certificate-recognition">RECONOCIMIENTO PARA</div>
-                     <div className="certificate-recipient">{person.name}</div>
-                     <div className="certificate-rule"></div>
-                     <div className="certificate-award-label">POR RECIBIR LA DISTINCIÓN</div>
-                     <div className="certificate-award-name">{item.title}</div>
-                     <p className="certificate-description">{item.description}</p>
-                     <div className="certificate-medal">🏅</div>
-                     <div className="certificate-footer"><span>Navidad Piña</span><span>25 de diciembre de 2026</span></div>
-                   </div>
-                 </article>)}
-                 {!item.winners.length && <div className="admin-no-winner">Aún no hay ganador para «{item.title}»; no se generará certificado hasta tenerlo.</div>}
-               </section>
-             })}
-           </div>
-         </div>}
+          <div className="dashboard-actions"><h2>Certificados de la familia</h2><button onClick={async()=>{await loadData();await loadAdminVotes()}}><RefreshCw size={15}/> Actualizar resultados</button></div>
+          <p className="privacy-note">Los certificados se recalculan con los votos actuales. Puedes revisar las vistas previas durante la votación; las descargas definitivas se habilitan al completar todos los votos.</p>
+          <div className="certificate-status-panel">
+            <strong>{votingClosed?'✓ VOTACIÓN COMPLETA':'VOTACIÓN EN CURSO'}</strong>
+            <span>{counts.voted} de {eligibleVoters.length} votos recibidos · {counts.pending} pendientes</span>
+            <div className="progress-track"><div style={{width:voterPercentage+'%'}}/></div>
+            {votingClosed?<p>Ya puedes descargar los certificados en PNG o imprimirlos. Si cambia algún resultado, actualiza para generar las versiones nuevas.</p>:<p>Las descargas se activarán automáticamente cuando se reciban los {eligibleVoters.length} votos.</p>}
+          </div>
+          <div className="certificate-toolbar">
+            <button className="primary-button" disabled={!votingClosed||certificateBusy||!certificateRecords.length} onClick={()=>void downloadAllCertificates()}><Download size={17}/>{certificateBusy?'Generando imágenes…':'Descargar todos los certificados (PNG)'}</button>
+            <button className="certificate-secondary-button" disabled={!votingClosed||!certificateRecords.length} onClick={()=>window.print()}><Printer size={16}/> Imprimir todos / Guardar PDF</button>
+          </div>
+          {certificateMessage&&<div className="notice">{certificateMessage}</div>}
+          <div className="distinction-override-list">
+            <h3>Ajustes de menciones extraordinarias</h3>
+            <p className="privacy-note">Si quieres corregir un ganador extraordinario, puedes elegirlo aquí. El certificado se actualiza con el nombre seleccionado.</p>
+            {resolvedDistinctions.map((item,index)=><div className="distinction-override-row" key={item.id}>
+              <span><small>DISTINCIÓN {index+1}</small><b>{item.title}</b></span>
+              <select className="admin-input" value={distinctionOverrides[item.id]||''} onChange={event=>setDistinctionOverrides(current=>{const next={...current};if(event.target.value)next[item.id]=event.target.value;else delete next[item.id];return next})}>
+                <option value="">Automático · según los votos</option>
+                {participants.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+              </select>
+            </div>)}
+          </div>
+          <div className="distinctions-print-area">
+            <div className="distinctions-print-heading"><p>THE PIÑAS FAMILY AWARDS · 2026</p><h2>Certificados oficiales</h2><span>Un certificado individual por cada ganador.</span></div>
+            {(['Premio principal','Mención honorífica','Mención extraordinaria'] as const).map((kind,kindIndex)=>{
+              const records=certificateRecords.filter(record=>record.kind===kind)
+              return <section className="certificate-kind-section" key={kind}>
+                <div className="certificate-kind-heading"><small>SECCIÓN {kindIndex+1}</small><h2>{kind==='Premio principal'?'Premios principales':kind==='Mención honorífica'?'Menciones honoríficas':'Menciones extraordinarias'}</h2><span>{records.length} certificados</span></div>
+                {records.map(record=><article className="certificate-record" key={record.id}>
+                  <div className="certificate-download-actions"><span>{record.kind.toLocaleUpperCase('es-MX')}</span><button type="button" disabled={!votingClosed||certificateBusy} onClick={()=>{setCertificateBusy(true);void downloadCertificatePng(record).then(()=>setCertificateMessage('Certificado descargado: '+record.person.name+'.')).catch(error=>setCertificateMessage(error instanceof Error?error.message:'Error al generar el certificado.')).finally(()=>setCertificateBusy(false))}}><Download size={14}/> Descargar PNG</button></div>
+                  <div className={'piña-certificate certificate-'+(kindIndex===0?'principal':kindIndex===1?'honorifica':'extraordinaria')}>
+                    <span className="certificate-pineapple certificate-pineapple-tl">🍍</span><span className="certificate-pineapple certificate-pineapple-tr">🍍</span>
+                    <span className="certificate-pineapple certificate-pineapple-bl">🍍</span><span className="certificate-pineapple certificate-pineapple-br">🍍</span>
+                    <div className="certificate-inner-frame">
+                      <div className="certificate-kicker">THE PIÑAS FAMILY AWARDS · 2026</div>
+                      <div className="certificate-title">CERTIFICATE</div>
+                      <div className="certificate-recognition">{record.kind==='Premio principal'?'PREMIO PRINCIPAL':record.kind==='Mención honorífica'?'MENCIÓN HONORÍFICA':'MENCIÓN EXTRAORDINARIA'}</div>
+                      {record.person.photo_url?<img className="certificate-person-photo" src={record.person.photo_url} alt={record.person.name}/>:<span className="certificate-person-initial">{record.person.name.split(' ').map(part=>part[0]).slice(0,2).join('').toUpperCase()}</span>}
+                      <div className="certificate-recipient">{record.person.name}</div>
+                      <div className="certificate-rule"></div>
+                      <div className="certificate-award-label">POR RECIBIR EL RECONOCIMIENTO</div>
+                      <div className="certificate-award-name">{record.title}</div>
+                      <p className="certificate-description">{record.description}</p>
+                      <div className="certificate-medal">{kindIndex===0?'🏆':kindIndex===1?'🌟':'🏅'}</div>
+                      <div className="certificate-footer"><span>Navidad Piña</span><span>25 de diciembre de 2026</span></div>
+                    </div>
+                  </div>
+                </article>)}
+                {!records.length&&<p className="admin-no-winner">Todavía no hay ganadores en esta sección. Los certificados aparecerán conforme se calculen los resultados.</p>}
+              </section>
+            })}
+          </div>
+        </div>}
          {adminTab==='premios' && <div className="admin-results">
           <div className="dashboard-actions"><h2>Crear un premio especial</h2><span className="result-type">SIN VOTACIÓN</span></div>
           <p className="privacy-note">Agrega categorías extraordinarias, asigna directamente a la persona ganadora y sube la foto que quieres mostrar al abrir el sobre. Estos premios no aparecen en la boleta.</p>
@@ -967,12 +1076,14 @@ export default function App() {
           {categories.filter(category=>category.is_manual).length ? categories.filter(category=>category.is_manual).map(category=>{const winner=ceremonyWinners[category.id];return <div className="admin-result-card" key={category.id} style={{display:'flex',alignItems:'center',gap:14}}>{winner?.person.photo_url&&<img src={winner.person.photo_url} alt="" style={{width:72,height:72,objectFit:'cover',borderRadius:12}}/>}<div style={{flex:1}}><h3>{category.name}</h3><p>{category.description}</p><b>{winner?.person.name||'Sin ganador'}</b></div><button onClick={()=>deleteManualAward(category)}><Trash2 size={15}/> Eliminar</button></div>}) : <p className="privacy-note">Todavía no agregas premios manuales.</p>}
         </div>}
         {adminTab==='participantes' && <div className="admin-results photo-manager">
-          <div className="dashboard-actions"><h2>Fotos de la familia</h2><button onClick={loadData}><RefreshCw size={14}/> Actualizar</button></div>
-          <p className="privacy-note">Las fotos oficiales que subas aquí se usan para la revelación de ganadores. Aquí también puedes revisar las selfies y todas las fotos familiares que comparta cada participante.</p>
+          <div className="dashboard-actions"><h2>Participantes y fotos</h2><button onClick={loadData}><RefreshCw size={14}/> Actualizar</button></div>
+          <p className="privacy-note">Aquí puedes editar el nombre completo de cada participante sin cambiar su identificador ni perder sus votos. También administras las fotos oficiales, selfies y recuerdos familiares.</p>
           {photoMessage && <div className="notice">{photoMessage}</div>}
           {grouped.map(g=><div className="admin-family" key={g.key}><h3>{g.title}</h3><div className="photo-grid">{g.people.map(person=><div className="photo-person" key={person.id}>
             {person.photo_url ? <img src={person.photo_url} alt={person.name}/> : <span className="photo-placeholder">{person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>}
             <b>{person.name}</b>
+            <label className="participant-name-editor">Nombre y apellidos<input className="admin-input" value={nameDrafts[person.id]??person.name} onChange={event=>setNameDrafts(current=>({...current,[person.id]:event.target.value}))} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();void saveParticipantName(person)}}}/></label>
+            <button type="button" className="save-participant-name" disabled={nameSaveBusy===person.id} onClick={()=>void saveParticipantName(person)}>{nameSaveBusy===person.id?'Guardando…':'Guardar nombre'}</button>
             <label className="photo-upload">{photoBusy===person.id?'Subiendo…':person.photo_url?'Cambiar foto':'Subir foto'}<input type="file" accept="image/png,image/jpeg,image/webp,image/heic" disabled={!!photoBusy} onChange={e=>uploadParticipantPhoto(person,e.target.files?.[0])}/></label>
           </div>)}</div></div>)}
           <div className="submitted-photo-gallery"><h3>Fotos que ha compartido la familia</h3><p className="privacy-note">Desde aquí puedes eliminar fotos o videos que no quieras incluir en el álbum ni en la ceremonia.</p>{photoMessage&&<p className="photo-message" role="status">{photoMessage}</p>}
