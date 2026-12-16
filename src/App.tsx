@@ -325,22 +325,39 @@ export default function App() {
         concentration: totalVotes ? peakVotes / totalVotes : 0
       }
     })
-    const best = (metric: (item: typeof stats[number]) => number) => {
-      const target = Math.max(0, ...stats.map(metric).filter(Number.isFinite))
-      return stats.filter(item => metric(item) === target && target > 0).map(item => item.person.id)
-    }
+    // Para las 10 distinciones se favorece la variedad: nadie queda vetado,
+    // pero si alguien ya ganó dos extras, se considera a otra persona con un resultado cercano.
+    // Los empates reales en el primer lugar siempre conservan a todos sus ganadores.
+    const extraWinCounts = new Map<string,number>()
     const max = (metric: (item: typeof stats[number]) => number) => Math.max(0,...stats.map(metric))
+    const varied = (metric: (item: typeof stats[number]) => number) => {
+      const target=max(metric)
+      if(target<=0)return [] as string[]
+      const leaders=stats.filter(item=>metric(item)===target)
+      let selected=leaders
+      if(leaders.length===1 && (extraWinCounts.get(leaders[0].person.id)||0)>=2){
+        const alternatives=stats.filter(item=>item.person.id!==leaders[0].person.id && metric(item)>0 && metric(item)>=target*0.65)
+        if(alternatives.length){
+          const fewest=Math.min(...alternatives.map(item=>extraWinCounts.get(item.person.id)||0))
+          const lessRepeated=alternatives.filter(item=>(extraWinCounts.get(item.person.id)||0)===fewest)
+          const nextBest=Math.max(...lessRepeated.map(metric))
+          selected=lessRepeated.filter(item=>metric(item)===nextBest)
+        }
+      }
+      selected.forEach(item=>extraWinCounts.set(item.person.id,(extraWinCounts.get(item.person.id)||0)+1))
+      return selected.map(item=>item.person.id)
+    }
     return [
-      { id:'mas-mencionado', title:'El Más Mencionado', description:'Quien acumuló más votos sumando los premios principales de adultos y niños.', metricLabel:'Votos totales', winnerIds:best(item=>item.totalVotes), score:max(item=>item.totalVotes) },
-      { id:'omnipresente', title:'El Omnipresente', description:'Quien recibió al menos un voto en más categorías diferentes.', metricLabel:'Categorías con votos', winnerIds:best(item=>item.categoryCount), score:max(item=>item.categoryCount) },
-      { id:'favorito', title:'El Favorito de la Familia', description:'Quien quedó en primer lugar en más categorías. Los empates también cuentan.', metricLabel:'Primeros lugares', winnerIds:best(item=>item.firstPlaces), score:max(item=>item.firstPlaces) },
-      { id:'consentido', title:'El Consentido de Todos', description:'Quien estuvo más cerca de alcanzar al líder en distintas categorías: recibió al menos la mitad de los votos del primer lugar.', metricLabel:'Categorías a mitad del primer lugar', winnerIds:best(item=>item.strongMentions), score:max(item=>item.strongMentions) },
-      { id:'sorpresa', title:'La Sorpresa del Año', description:'Quien alcanzó la mayor cantidad de votos en una sola categoría.', metricLabel:'Mayor cantidad en una categoría', winnerIds:best(item=>item.peakVotes), score:max(item=>item.peakVotes) },
-      { id:'todoterreno', title:'El Todoterreno', description:'Quien apareció entre los tres primeros lugares en más categorías.', metricLabel:'Apariciones en top 3', winnerIds:best(item=>item.topThree), score:max(item=>item.topThree) },
-      { id:'casi-casi', title:'El Casi Casi', description:'Quien acumuló más segundos lugares en las votaciones.', metricLabel:'Segundos lugares', winnerIds:best(item=>item.secondPlaces), score:max(item=>item.secondPlaces) },
-      { id:'constante', title:'El Más Constante', description:'Quien mantuvo apoyo en más categorías diferentes, con dos votos o más en cada una.', metricLabel:'Categorías con apoyo constante', winnerIds:best(item=>item.twoPlus), score:max(item=>item.twoPlus) },
-      { id:'diferente', title:'El Más Diferente', description:'Quien recibió una proporción relevante de los votos líderes en más categorías (al menos 25% del primer lugar).', metricLabel:'Categorías con presencia relativa', winnerIds:best(item=>item.relativeMentions), score:max(item=>item.relativeMentions) },
-      { id:'misterio', title:'El Misterio Familiar', description:'Quien concentró la mayor parte de sus votos en una sola categoría.', metricLabel:'Concentración en una categoría', winnerIds:best(item=>item.concentration), score:max(item=>item.concentration) }
+      { id:'mas-mencionado', title:'El Más Mencionado', description:'Quien acumuló más votos sumando los premios principales de adultos y niños.', metricLabel:'Votos totales', winnerIds:varied(item=>item.totalVotes), score:max(item=>item.totalVotes) },
+      { id:'omnipresente', title:'El Omnipresente', description:'Quien recibió al menos un voto en más categorías diferentes.', metricLabel:'Categorías con votos', winnerIds:varied(item=>item.categoryCount), score:max(item=>item.categoryCount) },
+      { id:'favorito', title:'El Favorito de la Familia', description:'Quien quedó en primer lugar en más categorías. Los empates también cuentan.', metricLabel:'Primeros lugares', winnerIds:varied(item=>item.firstPlaces), score:max(item=>item.firstPlaces) },
+      { id:'consentido', title:'El Consentido de Todos', description:'Quien estuvo más cerca de alcanzar al líder en distintas categorías: recibió al menos la mitad de los votos del primer lugar.', metricLabel:'Categorías a mitad del primer lugar', winnerIds:varied(item=>item.strongMentions), score:max(item=>item.strongMentions) },
+      { id:'sorpresa', title:'La Sorpresa del Año', description:'Quien alcanzó la mayor cantidad de votos en una sola categoría.', metricLabel:'Mayor cantidad en una categoría', winnerIds:varied(item=>item.peakVotes), score:max(item=>item.peakVotes) },
+      { id:'todoterreno', title:'El Todoterreno', description:'Quien apareció entre los tres primeros lugares en más categorías.', metricLabel:'Apariciones en top 3', winnerIds:varied(item=>item.topThree), score:max(item=>item.topThree) },
+      { id:'casi-casi', title:'El Casi Casi', description:'Quien acumuló más segundos lugares en las votaciones.', metricLabel:'Segundos lugares', winnerIds:varied(item=>item.secondPlaces), score:max(item=>item.secondPlaces) },
+      { id:'constante', title:'El Más Constante', description:'Quien mantuvo apoyo en más categorías diferentes, con dos votos o más en cada una.', metricLabel:'Categorías con apoyo constante', winnerIds:varied(item=>item.twoPlus), score:max(item=>item.twoPlus) },
+      { id:'diferente', title:'El Más Diferente', description:'Quien recibió una proporción relevante de los votos líderes en más categorías (al menos 25% del primer lugar).', metricLabel:'Categorías con presencia relativa', winnerIds:varied(item=>item.relativeMentions), score:max(item=>item.relativeMentions) },
+      { id:'misterio', title:'El Misterio Familiar', description:'Quien concentró la mayor parte de sus votos en una sola categoría.', metricLabel:'Concentración en una categoría', winnerIds:varied(item=>item.concentration), score:max(item=>item.concentration) }
     ]
   }, [categories, participants, adminVotes])
 
