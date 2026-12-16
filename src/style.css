@@ -138,6 +138,7 @@
 .winner-reveal>img,.winner-placeholder{display:grid;width:clamp(130px,24vw,190px);height:clamp(130px,24vw,190px);margin:0 auto 18px;border:4px solid #d8b66a;border-radius:50%;object-fit:cover;box-shadow:0 0 0 9px rgba(216,182,106,.08),0 0 45px rgba(216,182,106,.22)}
 .winner-placeholder{place-items:center;background:#2b2114;color:#f4d78f;font-size:64px}
 .winner-reveal h2{margin:8px 0;color:#fff4df;font-family:Georgia,serif;font-size:clamp(27px,5vw,42px)}
+.co-winner-reveal{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:24px}.co-winner-reveal>div{width:min(220px,42%)}.co-winner-reveal img,.co-winner-reveal .winner-placeholder{display:grid;width:clamp(110px,19vw,160px);height:clamp(110px,19vw,160px);margin:0 auto 12px;border:4px solid #d8b66a;border-radius:50%;object-fit:cover;box-shadow:0 0 0 9px rgba(216,182,106,.08),0 0 45px rgba(216,182,106,.22)}.co-winner-reveal .winner-placeholder{place-items:center;background:#2b2114;color:#f4d78f;font-size:52px}.co-winner-reveal h2{font-size:clamp(20px,3vw,30px)}
 .winner-reveal p{color:#d8b66a;font-size:13px;letter-spacing:1px}
 .winner-controls{max-width:360px;margin:10px auto 0}
 .winner-controls .primary-button{width:100%;justify-content:center}
