@@ -1238,7 +1238,7 @@ export default function App() {
             const isRevealed=index<=revealedDistinctionIndex, isCurrent=index===revealedDistinctionIndex
             return <div className={'award-extraordinary-card'+(isRevealed?' is-revealed':'')+(isCurrent?' is-current':'')} key={distinction.id}>
               <small>DISTINCIÓN {index+1}</small><h2>{distinction.title}</h2>
-              {isRevealed ? <div className="award-extraordinary-winner">{distinction.winners.map(person=><span className={distinction.winners.length>1?'award-extraordinary-co-winner':''} key={person.id}>{(person.photo_url||person.selfie_photo_url)?<img src={person.photo_url||person.selfie_photo_url} alt={person.name}/>:<i>{person.name.slice(0,1)}</i>}<b>{person.name}</b></span>)}</div> : <div className="award-extraordinary-hidden">✦ <span>POR REVELAR</span></div>}
+              {isRevealed ? <div className="award-extraordinary-winner">{distinction.winners.map(person=><span className={distinction.winners.length>1?'award-extraordinary-co-winner':''} key={person.id}>{(person.photo_url||person.selfie_photo_url)?<img src={person.photo_url||person.selfie_photo_url||undefined} alt={person.name}/>:<i>{person.name.slice(0,1)}</i>}<b>{person.name}</b></span>)}</div> : <div className="award-extraordinary-hidden">✦ <span>POR REVELAR</span></div>}
             </div>
           })}</div>
           <p className="award-extraordinary-progress">{Math.max(0,revealedDistinctionIndex+1)} de {resolvedDistinctions.length} distinciones reveladas</p>
