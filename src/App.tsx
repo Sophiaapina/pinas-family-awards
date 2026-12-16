@@ -53,7 +53,10 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [adminSession, setAdminSession] = useState(() => new URLSearchParams(window.location.search).get('admin') === '1')
+  const [adminSession, setAdminSession] = useState(false)
+  const [adminLoginEmail, setAdminLoginEmail] = useState('')
+  const [adminLoginPassword, setAdminLoginPassword] = useState('')
+  const [adminLoginBusy, setAdminLoginBusy] = useState(false)
   const [ceremonyUrl, setCeremonyUrl] = useState('')
   const [ceremonyPublished, setCeremonyPublished] = useState(false)
   const [ceremonyMessage, setCeremonyMessage] = useState('')
@@ -157,6 +160,33 @@ export default function App() {
     window.addEventListener('focus', refresh)
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh) }
   }, [participants])
+  useEffect(() => {
+    if (page !== 'admin' || new URLSearchParams(window.location.search).get('admin') !== '1') return
+    let alive = true
+    const verifySession = async () => {
+      const { data } = await supabase.auth.getSession()
+      if (!data.session) return
+      const { data: allowed, error } = await supabase.rpc('is_family_admin')
+      if (alive && !error && allowed === true) setAdminSession(true)
+      else if (alive) { await supabase.auth.signOut(); setAdminError('La cuenta no tiene permisos de administración.') }
+    }
+    void verifySession()
+    return () => { alive = false }
+  }, [page])
+
+  async function adminLogin() {
+    setAdminLoginBusy(true); setAdminError('')
+    const { error } = await supabase.auth.signInWithPassword({email:adminLoginEmail.trim(),password:adminLoginPassword})
+    if (error) { setAdminError('No se pudo iniciar sesión: '+error.message); setAdminLoginBusy(false); return }
+    const { data: allowed, error: permissionError } = await supabase.rpc('is_family_admin')
+    if (permissionError || allowed !== true) {
+      await supabase.auth.signOut()
+      setAdminError('Esta cuenta no está autorizada. Agrega su UUID a family_award_admins en Supabase.')
+      setAdminLoginBusy(false); return
+    }
+    setAdminSession(true); setAdminLoginPassword(''); setAdminLoginBusy(false)
+  }
+
   useEffect(() => { if (adminSession) { loadAdminVotes(); loadCeremonySettings() } }, [adminSession])
   useEffect(() => {
     if(!adminSession)return
@@ -778,7 +808,8 @@ export default function App() {
     catch { setAdminError('No se pudo copiar automáticamente. Copia el enlace de la barra del navegador.') }
   }
 
-  function adminLogout() {
+  async function adminLogout() {
+    await supabase.auth.signOut()
     setAdminSession(false); setAdminVotes([]); setPage('home')
     window.history.replaceState({}, '', window.location.pathname)
   }
@@ -971,7 +1002,7 @@ export default function App() {
 
     {page==='admin' && <section className="admin-section">
       <button className="back-link" onClick={()=>setPage('invitation')}>← Volver a la invitación</button>
-      {!adminSession ? <div className="admin-login"><div className="lock-icon"><LockKeyhole/></div><p className="eyebrow">PANEL PRIVADO</p><h1>Enlace de administración no válido</h1><p>Abre tu enlace privado para entrar al panel.</p></div> : <div className="dashboard">
+      {!adminSession ? <form className="admin-login" onSubmit={event=>{event.preventDefault();void adminLogin()}}><div className="lock-icon"><LockKeyhole/></div><p className="eyebrow">PANEL PRIVADO</p><h1>Administración</h1><p>Inicia sesión con la cuenta autorizada de Supabase para administrar participantes, nombres y resultados.</p><label>Correo electrónico<input className="admin-input" type="email" autoComplete="username" required value={adminLoginEmail} onChange={event=>setAdminLoginEmail(event.target.value)}/></label><label>Contraseña<input className="admin-input" type="password" autoComplete="current-password" required value={adminLoginPassword} onChange={event=>setAdminLoginPassword(event.target.value)}/></label>{adminError&&<p className="admin-login-error">{adminError}</p>}<button className="primary-button" type="submit" disabled={adminLoginBusy}>{adminLoginBusy?'Verificando…':'Iniciar sesión'}</button></form> : <div className="dashboard">
         <div className="dashboard-head"><div><p className="eyebrow">PANEL PRIVADO</p><h1>Centro de administración</h1></div><button className="logout" onClick={adminLogout}><LogOut size={15}/> Salir</button></div>
         <nav className="admin-menu">
           <button className={adminTab==='resumen'?'active':''} onClick={()=>setAdminTab('resumen')}><ClipboardList size={16}/> Resumen</button>
