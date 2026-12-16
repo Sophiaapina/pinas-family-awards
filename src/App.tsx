@@ -648,7 +648,7 @@ export default function App() {
               <span className="person-name">{person.name}</span>
               <span className="person-status">{person.has_voted?'✓ YA VOTÓ':'SELECCIONAR'}</span>
             </button>
-            <label className="public-add-memory">{memoryUploadBusy===person.id?'Subiendo…':'＋ Agregar fotos'}<input type="file" accept="image/png,image/jpeg,image/webp,image/heic" multiple disabled={!!memoryUploadBusy} onChange={e=>{void uploadExtraFamilyPhotos(person,e.target.files);e.currentTarget.value=''}}/></label>
+            {person.has_voted && <label className="public-add-memory">{memoryUploadBusy===person.id?'Subiendo…':'＋ Agregar más fotos'}<input type="file" accept="image/png,image/jpeg,image/webp,image/heic" multiple disabled={!!memoryUploadBusy} onChange={e=>{void uploadExtraFamilyPhotos(person,e.target.files);e.currentTarget.value=''}}/></label>}
           </div>)}</div>
         </div>)}
       </div>}
