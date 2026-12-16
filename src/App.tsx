@@ -1234,9 +1234,6 @@ export default function App() {
         const winner = ceremonyWinners[cat.id]
         const person = winner?.person
         const coWinners = winner?.coWinners || (person ? [person] : [])
-        const firstPhoto = person?.selfie_photo_url
-        const secondPhoto = person?.photo_url
-        const shownPhoto = winnerPhotoFlipped && secondPhoto ? secondPhoto : firstPhoto || secondPhoto
         const categoryNumber = ceremonyFlow.slice(0,presentationIndex-2).filter(step=>step.type==='category').length+1
         const categoryTotal = ceremonyFlow.filter(step=>step.type==='category').length
         return <div className="award-cinema-content award-category-with-memories" key={cat.id}>
@@ -1249,10 +1246,17 @@ export default function App() {
           </div> : winner ? <div className="award-winner-stage">
             <div className="award-confetti-burst" aria-hidden="true">{Array.from({length:72},(_,i)=><i key={i} style={{left:String((i*37)%100)+'%',top:String((i*17)%28)+'%',animationDelay:String((i%14)*.035)+'s'}}/>)}</div>
             <p className="award-winner-intro">EL PREMIO ES PARA</p>
-            <div className="award-winner-photo">
-              {shownPhoto ? <img src={shownPhoto} alt={person?.name || 'Ganador'}/> : <span className="award-winner-initial">{person?.name.slice(0,1)}</span>}
+            <div className={`award-winner-photos ${coWinners.length>1?'award-winner-photos-tied':''}`}>
+              {coWinners.map((coWinner,index)=>{
+                const photo=coWinner.photo_url || coWinner.selfie_photo_url
+                return <div className="award-winner-person" key={coWinner.id || coWinner.name}>
+                  <div className="award-winner-photo">
+                    {photo ? <img src={photo} alt={coWinner.name}/> : <span className="award-winner-initial">{coWinner.name.slice(0,1)}</span>}
+                  </div>
+                  <h2>{coWinner.name}</h2>
+                </div>
+              })}
             </div>
-            <h2>{coWinners.map(item=>item.name).join(' · ')}</h2>
           </div> : <div className="award-winner-stage"><div className="award-confetti-burst" aria-hidden="true">{Array.from({length:72},(_,i)=><i key={i} style={{left:String((i*37)%100)+'%',top:String((i*17)%28)+'%',animationDelay:String((i%14)*.035)+'s'}}/>)}</div><p>ESTA CATEGORÍA</p><h2>No recibió votos</h2></div>}
         </div>
       })() : <div className="award-grand-finale">
