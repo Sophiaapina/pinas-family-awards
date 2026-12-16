@@ -829,7 +829,7 @@ export default function App() {
           <div className="stats"><div><strong>{counts.voted}</strong><span>Ya votaron</span></div><div><strong>{counts.pending}</strong><span>Pendientes</span></div><div><strong>{participants.length}</strong><span>Participantes</span></div></div>
           <div className="progress-track"><div style={{width:`${participants.length?counts.voted/participants.length*100:0}%`}}/></div>
           <div className="dashboard-actions"><h2>Participación por familia</h2><button onClick={async()=>{await loadData();await loadAdminVotes()}}><RefreshCw size={14}/> Actualizar</button></div>
-          {grouped.map(g=><div className="admin-family" key={g.key}><h3>{g.title} <small>{g.people.filter(p=>p.has_voted).length}/{g.people.length}</small></h3>{g.people.map(p=><div className="admin-person" key={p.id}><span>{p.name}</span><span className={p.has_voted?'status-done':'status-pending'}>{p.has_voted?'✓ Voto recibido':'Pendiente'}</span></div>)}</div>)}
+          {grouped.filter(g=>g.people.some(p=>p.can_vote !== false)).map(g=>{const voters=g.people.filter(p=>p.can_vote !== false);return <div className="admin-family" key={g.key}><h3>{g.title} <small>{voters.filter(p=>p.has_voted).length}/{voters.length}</small></h3>{voters.map(p=><div className="admin-person" key={p.id}><span>{p.name}</span><span className={p.has_voted?'status-done':'status-pending'}>{p.has_voted?'✓ Voto recibido':'Pendiente'}</span></div>)}</div>})}
         </>}
         {adminTab==='resultados' && <div className="admin-results">
           <div className="dashboard-actions"><h2>Resultados en tiempo real</h2><button onClick={loadAdminVotes}><RefreshCw size={14}/> Actualizar</button></div>
