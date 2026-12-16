@@ -916,20 +916,38 @@ export default function App() {
            <div className="dashboard-actions"><h2>Distinciones extraordinarias</h2><button onClick={()=>window.print()}><Printer size={15}/> Imprimir / Guardar PDF</button></div>
            <p className="privacy-note">Los cálculos consideran los votos de los premios principales de adultos y niños; excluyen premios manuales y menciones honoríficas. Los cambios manuales se guardan automáticamente en este navegador y se reflejan en la ceremonia de este dispositivo.</p>
            <div className="distinctions-print-area">
-             <div className="distinctions-print-heading"><p>THE PIÑAS FAMILY AWARDS · 2026</p><h2>Distinciones extraordinarias</h2><span>Navidad Piña · 25 de diciembre de 2026</span></div>
+             <div className="distinctions-print-heading"><p>THE PIÑAS FAMILY AWARDS · 2026</p><h2>Certificados de distinciones</h2><span>Se imprimirá un certificado por cada ganador.</span></div>
              {resolvedDistinctions.map((item,index)=>{
                const selectedId=distinctionOverrides[item.id]||''
-               return <div className="admin-result-card distinction-admin-card" key={item.id}>
-                 <div className="distinction-admin-top"><span className="result-type">DISTINCIÓN {index+1} DE {resolvedDistinctions.length}</span><b>{item.metricLabel}: {item.id==='misterio' ? Math.round(item.score*100)+'%' : item.score}</b></div>
-                 <h3>{item.title}</h3><p>{item.description}</p>
-                 <div className="distinction-admin-winners">{item.winners.length ? item.winners.map(person=><div className="distinction-admin-winner" key={person.id}>{person.photo_url ? <img src={person.photo_url} alt={person.name}/> : <span className="distinction-avatar">{person.name.slice(0,1)}</span>}<strong>{person.name}</strong></div>) : <span className="admin-no-winner">Sin resultado todavía</span>}</div>
-                 <label className="distinction-override-label">Ajustar ganador (opcional)
-                   <select className="admin-input" value={selectedId} onChange={event=>setDistinctionOverrides(current=>{const next={...current};if(event.target.value)next[item.id]=event.target.value;else delete next[item.id];return next})}>
-                     <option value="">Automático · conservar resultado calculado</option>
-                     {participants.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
-                   </select>
-                 </label>
-               </div>
+               return <section className="distinction-print-group" key={item.id}>
+                 <div className="distinction-admin-controls">
+                   <div className="distinction-admin-top"><span className="result-type">DISTINCIÓN {index+1} DE {resolvedDistinctions.length}</span><b>{item.metricLabel}: {item.id==='misterio' ? Math.round(item.score*100)+'%' : item.score}</b></div>
+                   <p>{item.description}</p>
+                   <label className="distinction-override-label">Ajustar ganador (opcional)
+                     <select className="admin-input" value={selectedId} onChange={event=>setDistinctionOverrides(current=>{const next={...current};if(event.target.value)next[item.id]=event.target.value;else delete next[item.id];return next})}>
+                       <option value="">Automático · conservar resultado calculado</option>
+                       {participants.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+                     </select>
+                   </label>
+                 </div>
+                 {item.winners.map(person=><article className="piña-certificate" key={person.id}>
+                   <span className="certificate-pineapple certificate-pineapple-tl">🍍</span><span className="certificate-pineapple certificate-pineapple-tr">🍍</span>
+                   <span className="certificate-pineapple certificate-pineapple-bl">🍍</span><span className="certificate-pineapple certificate-pineapple-br">🍍</span>
+                   <div className="certificate-inner-frame">
+                     <div className="certificate-kicker">THE PIÑAS FAMILY AWARDS · 2026</div>
+                     <div className="certificate-title">CERTIFICATE</div>
+                     <div className="certificate-recognition">RECONOCIMIENTO PARA</div>
+                     <div className="certificate-recipient">{person.name}</div>
+                     <div className="certificate-rule"></div>
+                     <div className="certificate-award-label">POR RECIBIR LA DISTINCIÓN</div>
+                     <div className="certificate-award-name">{item.title}</div>
+                     <p className="certificate-description">{item.description}</p>
+                     <div className="certificate-medal">🏅</div>
+                     <div className="certificate-footer"><span>Navidad Piña</span><span>25 de diciembre de 2026</span></div>
+                   </div>
+                 </article>)}
+                 {!item.winners.length && <div className="admin-no-winner">Aún no hay ganador para «{item.title}»; no se generará certificado hasta tenerlo.</div>}
+               </section>
              })}
            </div>
          </div>}
