@@ -706,3 +706,5 @@
   .piña-certificate{width:100%!important;height:100vh!important;min-height:0!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;box-shadow:none!important;break-after:page!important;page-break-after:always!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
   .certificate-record:last-child{break-after:auto!important;page-break-after:auto!important}
 }
+
+.admin-login-error{padding:10px 12px;border:1px solid #874b3d;border-radius:7px;background:#4a241e;color:#ffd9cd;font-size:11px;line-height:1.5}
