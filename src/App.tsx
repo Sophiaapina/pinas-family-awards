@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { LockKeyhole, LogOut, PartyPopper, ShieldCheck, Trophy, RefreshCw, AlertCircle, Copy, ClipboardList, ChartNoAxesCombined, Link2, Film, Play, Save, Trash2 } from 'lucide-react'
 import { isConfigured, supabase } from './supabase'
 
-type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean; photo_url?: string | null; selfie_photo_url?: string | null; favorite_family_photo_url?: string | null }
-type Category = { id: string; name: string; description: string; group_type: 'adult' | 'child' | 'mixed'; sort_order: number }
+type Participant = { id: string; name: string; family: string; age_group: 'adult' | 'child'; has_voted: boolean; can_vote?: boolean; photo_url?: string | null; selfie_photo_url?: string | null; favorite_family_photo_url?: string | null }
+type Category = { id: string; name: string; description: string; group_type: 'adult' | 'child' | 'mixed'; sort_order: number; is_manual?: boolean; manual_winner_id?: string | null; manual_photo_url?: string | null }
 type FamilyMemoryPhoto = { id: string; participant_id: string; storage_path: string; name: string; url: string; mediaType: 'image' | 'video' }
 type Selection = Record<string, string>
 type AdminVote = { category_id: string; candidate_id: string; total: number }
-type AdminTab = 'resumen' | 'resultados' | 'participantes' | 'compartir' | 'ceremonia'
+type AdminTab = 'resumen' | 'resultados' | 'participantes' | 'premios' | 'compartir' | 'ceremonia'
 
 const familyOrder = ['Vega', 'Frías', 'Hach', 'Piña 1', 'Ibarra', 'Piña 2', 'Extras']
 const familyNames: Record<string,string> = {
@@ -58,6 +58,12 @@ export default function App() {
   const [adminError, setAdminError] = useState('')
   const [adminVotes, setAdminVotes] = useState<AdminVote[]>([])
   const [adminTab, setAdminTab] = useState<AdminTab>('resumen')
+  const [manualAwardName, setManualAwardName] = useState('')
+  const [manualAwardDescription, setManualAwardDescription] = useState('')
+  const [manualAwardWinnerId, setManualAwardWinnerId] = useState('')
+  const [manualAwardPhoto, setManualAwardPhoto] = useState<File | null>(null)
+  const [manualAwardBusy, setManualAwardBusy] = useState(false)
+  const [manualAwardMessage, setManualAwardMessage] = useState('')
   const [copied, setCopied] = useState(false)
   const [albumCopied, setAlbumCopied] = useState(false)
   const [albumMusicOn, setAlbumMusicOn] = useState(false)
@@ -96,8 +102,8 @@ export default function App() {
   async function loadData() {
     setLoading(true)
     const [p,c] = await Promise.all([
-      supabase.from('participants').select('id,name,family,age_group,has_voted,photo_url,selfie_photo_url,favorite_family_photo_url').order('family').order('name'),
-      supabase.from('categories').select('id,name,description,group_type,sort_order').eq('active',true).order('sort_order')
+      supabase.from('participants').select('id,name,family,age_group,has_voted,can_vote,photo_url,selfie_photo_url,favorite_family_photo_url').order('family').order('name'),
+      supabase.from('categories').select('id,name,description,group_type,sort_order,is_manual,manual_winner_id,manual_photo_url').eq('active',true).order('sort_order')
     ])
     if (p.error || c.error) setMessage(p.error?.message || c.error?.message || 'No se pudieron cargar los datos.')
     else {
@@ -158,10 +164,11 @@ export default function App() {
   }, [autoPlayCeremony, categories.length])
 
   const counts = useMemo(() => ({
-    voted: participants.filter(p=>p.has_voted).length,
-    pending: participants.filter(p=>!p.has_voted).length
+    voted: participants.filter(p=>p.can_vote !== false && p.has_voted).length,
+    pending: participants.filter(p=>p.can_vote !== false && !p.has_voted).length
   }), [participants])
-  const voterPercentage = participants.length ? Math.round((counts.voted / participants.length) * 100) : 0
+  const eligibleVoters = participants.filter(p => p.can_vote !== false)
+  const voterPercentage = eligibleVoters.length ? Math.round((counts.voted / eligibleVoters.length) * 100) : 0
 
   useEffect(() => {
     if (!isConfigured) return
@@ -177,7 +184,11 @@ export default function App() {
 
   const ceremonyWinners = useMemo(() => {
     const result: Record<string, { person: Participant; total: number } | null> = {}
-    const ordered = [...categories].sort((a, b) => a.sort_order - b.sort_order)
+    const ordered = [...categories].filter(category => !category.is_manual).sort((a, b) => a.sort_order - b.sort_order)
+    categories.filter(category => category.is_manual).forEach(category => {
+      const person = participants.find(item => item.id === category.manual_winner_id)
+      result[category.id] = person ? { person: { ...person, photo_url: category.manual_photo_url || person.photo_url }, total: 0 } : null
+    })
     const voteTotal = (categoryId: string, participantId: string) =>
       adminVotes.find(vote => vote.category_id === categoryId && vote.candidate_id === participantId)?.total || 0
 
@@ -293,8 +304,33 @@ export default function App() {
     key:f, title:familyNames[f], people:participants.filter(p=>p.family===f)
   })).filter(g=>g.people.length), [participants])
 
+  async function createManualAward() {
+    const name = manualAwardName.trim()
+    if (!name || !manualAwardWinnerId || !manualAwardPhoto) { setManualAwardMessage('Escribe el premio, elige al ganador y selecciona su foto.'); return }
+    if (!manualAwardPhoto.type.startsWith('image/') || manualAwardPhoto.size > 8 * 1024 * 1024) { setManualAwardMessage('La foto debe ser una imagen de máximo 8 MB.'); return }
+    setManualAwardBusy(true); setManualAwardMessage('Subiendo foto y guardando premio…')
+    const ext = manualAwardPhoto.name.split('.').pop()?.toLowerCase() || 'jpg'
+    const path = 'manual-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.' + ext
+    const { error: uploadError } = await supabase.storage.from('manual-award-photos').upload(path, manualAwardPhoto, { upsert: false, contentType: manualAwardPhoto.type, cacheControl: '3600' })
+    if (uploadError) { setManualAwardMessage('No se pudo subir la foto: ' + uploadError.message); setManualAwardBusy(false); return }
+    const { data: photoData } = supabase.storage.from('manual-award-photos').getPublicUrl(path)
+    const sortOrder = Math.max(0, ...categories.map(category => category.sort_order)) + 1
+    const { error } = await supabase.from('categories').insert({ name, description: manualAwardDescription.trim(), group_type: 'mixed', sort_order: sortOrder, active: true, is_manual: true, manual_winner_id: manualAwardWinnerId, manual_photo_url: photoData.publicUrl })
+    if (error) { await supabase.storage.from('manual-award-photos').remove([path]); setManualAwardMessage('No se pudo guardar el premio: ' + error.message) }
+    else { setManualAwardName(''); setManualAwardDescription(''); setManualAwardWinnerId(''); setManualAwardPhoto(null); setManualAwardMessage('Premio manual agregado. Ya aparecerá en resultados y en la ceremonia.'); await loadData() }
+    setManualAwardBusy(false)
+  }
+
+  async function deleteManualAward(category: Category) {
+    if (!category.is_manual || !window.confirm('¿Eliminar el premio manual "' + category.name + '"?')) return
+    const { error } = await supabase.from('categories').delete().eq('id', category.id).eq('is_manual', true)
+    if (error) { setManualAwardMessage('No se pudo eliminar: ' + error.message); return }
+    if (category.manual_photo_url) { const marker = '/manual-award-photos/'; const at = category.manual_photo_url.indexOf(marker); if (at >= 0) await supabase.storage.from('manual-award-photos').remove([decodeURIComponent(category.manual_photo_url.slice(at + marker.length).split('?')[0])]) }
+    setManualAwardMessage('Premio eliminado.'); await loadData()
+  }
+
   function startVoting(person: Participant) {
-    if (person.has_voted) return
+    if (person.can_vote === false || person.has_voted) return
     let saved: Selection = {}
     try { saved = JSON.parse(localStorage.getItem('pinas-awards-draft-' + person.id) || '{}') as Selection } catch { saved = {} }
     setSelected(person); setSelections(saved); setCurrentCategoryIndex(0); setVotingIntroGroup('adult'); setMessage(''); setSelfieFile(null); setFamilyPhotoFiles([]); setSelfiePreview(person.selfie_photo_url || ''); setFamilyPhotoPreviews([]); setPage('memories')
@@ -306,9 +342,9 @@ export default function App() {
   }, [selected, selections])
 
   const votingGroups = useMemo(() => ({
-    adult: categories.filter(category => category.group_type === 'adult'),
-    child: categories.filter(category => category.group_type === 'child'),
-    mixed: categories.filter(category => category.group_type === 'mixed')
+    adult: categories.filter(category => !category.is_manual && category.group_type === 'adult'),
+    child: categories.filter(category => !category.is_manual && category.group_type === 'child'),
+    mixed: categories.filter(category => !category.is_manual && category.group_type === 'mixed')
   }), [categories])
 
   const orderedVotingCategories = useMemo(() => [...votingGroups.adult, ...votingGroups.child, ...votingGroups.mixed], [votingGroups])
@@ -663,9 +699,9 @@ export default function App() {
       <div className="rule-chips"><span>✦ Adultos con adultos</span><span>✦ Niños con niños</span><span>✦ Sin autovoto</span></div>
       <div className="section-heading"><div><small>PRIMER PASO</small><h2>¿Quién eres?</h2></div><span className="tiny-count">{counts.voted}/30 han votado</span></div>
       {loading ? <div className="loading">Preparando la gala…</div> : <div className="families">
-        {grouped.map(group=><div className="family-card" key={group.key}>
-          <div className="family-title"><h3>{group.title}</h3><span>{group.people.filter(p=>p.has_voted).length}/{group.people.length}</span></div>
-          <div className="people-grid">{group.people.map(person=><div className="person-card" key={person.id}>
+        {grouped.filter(group=>group.people.some(person=>person.can_vote !== false)).map(group=><div className="family-card" key={group.key}>
+          <div className="family-title"><h3>{group.title}</h3><span>{group.people.filter(p=>p.can_vote !== false && p.has_voted).length}/{group.people.filter(p=>p.can_vote !== false).length}</span></div>
+          <div className="people-grid">{group.people.filter(person=>person.can_vote !== false).map(person=><div className="person-card" key={person.id}>
             <button className={`person ${person.has_voted?'voted':''}`} disabled={person.has_voted} onClick={()=>startVoting(person)}>
               <span className="avatar">{person.selfie_photo_url ? <img src={person.selfie_photo_url} alt="" onError={e=>{e.currentTarget.style.display="none"}} /> : person.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}</span>
               <span className="person-name">{person.name}</span>
@@ -785,6 +821,7 @@ export default function App() {
           <button className={adminTab==='resumen'?'active':''} onClick={()=>setAdminTab('resumen')}><ClipboardList size={16}/> Resumen</button>
           <button className={adminTab==='resultados'?'active':''} onClick={()=>setAdminTab('resultados')}><ChartNoAxesCombined size={16}/> Resultados</button>
           <button className={adminTab==='participantes'?'active':''} onClick={()=>setAdminTab('participantes')}><PartyPopper size={16}/> Fotos</button>
+          <button className={adminTab==='premios'?'active':''} onClick={()=>setAdminTab('premios')}><Trophy size={16}/> Premios manuales</button>
           <button className={adminTab==='compartir'?'active':''} onClick={()=>setAdminTab('compartir')}><Link2 size={16}/> Compartir</button>
           <button className={adminTab==='ceremonia'?'active':''} onClick={()=>setAdminTab('ceremonia')}><Film size={16}/> Ceremonia</button>
         </nav>
@@ -800,15 +837,30 @@ export default function App() {
           <div className="global-winner-note"><b>Asignación global de premios</b><span>Se comparan todas las categorías de adultos y niños juntas para maximizar los votos totales sin repetir ganadores. Las menciones honoríficas se calculan aparte y sí permiten repetir.</span></div>
           {adminLoading ? <div className="loading">Cargando resultados…</div> : categories.map(cat=>{
             const eligible=participants.filter(person=>cat.group_type==='mixed'||person.age_group===cat.group_type)
-            const tally=eligible.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total||a.person.name.localeCompare(b.person.name,'es'))
+            const tally=cat.is_manual?[]:eligible.map(person=>({person,total:adminVotes.find(v=>v.category_id===cat.id&&v.candidate_id===person.id)?.total||0})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total||a.person.name.localeCompare(b.person.name,'es'))
             const max=tally[0]?.total||0
             const winner=ceremonyWinners[cat.id]
             return <div className="admin-result-card" key={cat.id}>
-              <span className="result-type">{cat.group_type==='adult'?'ADULTOS':cat.group_type==='child'?'NIÑOS':'MENCIONES HONORÍFICAS'}</span><h3>{cat.name}</h3>
-              {winner ? <div className="admin-assigned-winner"><Trophy size={17}/><span><small>GANADOR/A ASIGNADO/A</small><b>{winner.person.name}</b></span><strong>{winner.total} votos</strong></div> : <p className="admin-no-winner">Aún no hay ganador asignado con votos.</p>}
+              <span className="result-type">{cat.is_manual?'PREMIO MANUAL · SIN VOTACIÓN':cat.group_type==='adult'?'ADULTOS':cat.group_type==='child'?'NIÑOS':'MENCIONES HONORÍFICAS'}</span><h3>{cat.name}</h3>
+              {winner ? <div className="admin-assigned-winner"><Trophy size={17}/><span><small>{cat.is_manual?'GANADOR/A ELEGIDO/A POR ADMINISTRACIÓN':'GANADOR/A ASIGNADO/A'}</small><b>{winner.person.name}</b></span><strong>{cat.is_manual?'Premio manual':winner.total+' votos'}</strong></div> : <p className="admin-no-winner">Aún no hay ganador asignado con votos.</p>}
               {tally.length===0 ? <p>Aún no hay votos.</p> : tally.map((item,index)=><div className={winner?.person.id===item.person.id?'result-row result-row-winner':'result-row'} key={item.person.id}><div className="result-label">{item.person.photo_url ? <img className="result-avatar" src={item.person.photo_url} alt={item.person.name}/> : <span className="result-avatar initials">{item.person.name.slice(0,1)}</span>}<span>{index+1}. {item.person.name}</span><b>{item.total}</b></div><div className="result-track"><span style={{width:`${max?item.total/max*100:0}%`}}/></div></div>)}
             </div>
           })}
+        </div>}
+        {adminTab==='premios' && <div className="admin-results">
+          <div className="dashboard-actions"><h2>Crear un premio especial</h2><span className="result-type">SIN VOTACIÓN</span></div>
+          <p className="privacy-note">Agrega categorías extraordinarias, asigna directamente a la persona ganadora y sube la foto que quieres mostrar al abrir el sobre. Estos premios no aparecen en la boleta.</p>
+          <div className="admin-result-card" style={{display:'grid',gap:12}}>
+            <label>Nombre del premio<input className="admin-input" value={manualAwardName} onChange={event=>setManualAwardName(event.target.value)} placeholder="Ej. El alma de la Navidad"/></label>
+            <label>Descripción (opcional)<textarea className="admin-input" value={manualAwardDescription} onChange={event=>setManualAwardDescription(event.target.value)} placeholder="Una breve descripción del reconocimiento." rows={3}/></label>
+            <label>Persona ganadora<select className="admin-input" value={manualAwardWinnerId} onChange={event=>setManualAwardWinnerId(event.target.value)}><option value="">Selecciona a quien gana…</option>{participants.map(person=><option key={person.id} value={person.id}>{person.name} · {familyNames[person.family]||person.family}</option>)}</select></label>
+            <label>Foto que aparecerá en la ceremonia<input className="admin-input" type="file" accept="image/*" onChange={event=>setManualAwardPhoto(event.target.files?.[0]||null)}/></label>
+            {manualAwardPhoto && <small>{manualAwardPhoto.name}</small>}
+            {manualAwardMessage && <div className="notice">{manualAwardMessage}</div>}
+            <button className="primary-button" disabled={manualAwardBusy} onClick={createManualAward}>{manualAwardBusy?'Guardando…':'＋ Agregar premio manual'}</button>
+          </div>
+          <h2>Premios manuales agregados</h2>
+          {categories.filter(category=>category.is_manual).length ? categories.filter(category=>category.is_manual).map(category=>{const winner=ceremonyWinners[category.id];return <div className="admin-result-card" key={category.id} style={{display:'flex',alignItems:'center',gap:14}}>{winner?.person.photo_url&&<img src={winner.person.photo_url} alt="" style={{width:72,height:72,objectFit:'cover',borderRadius:12}}/>}<div style={{flex:1}}><h3>{category.name}</h3><p>{category.description}</p><b>{winner?.person.name||'Sin ganador'}</b></div><button onClick={()=>deleteManualAward(category)}><Trash2 size={15}/> Eliminar</button></div>}) : <p className="privacy-note">Todavía no agregas premios manuales.</p>}
         </div>}
         {adminTab==='participantes' && <div className="admin-results photo-manager">
           <div className="dashboard-actions"><h2>Fotos de la familia</h2><button onClick={loadData}><RefreshCw size={14}/> Actualizar</button></div>
