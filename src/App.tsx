@@ -9,10 +9,11 @@ type Selection = Record<string, string>
 type AdminVote = { category_id: string; candidate_id: string; total: number }
 type AdminTab = 'resumen' | 'resultados' | 'participantes' | 'compartir' | 'ceremonia'
 
-const familyOrder = ['Vega', 'Frías', 'Hach', 'Piña 1', 'Ibarra', 'Piña 2']
+const familyOrder = ['Vega', 'Frías', 'Hach', 'Piña 1', 'Ibarra', 'Piña 2', 'Extras']
 const familyNames: Record<string,string> = {
   'Vega':'Familia Vega','Frías':'Familia Frías','Hach':'Familia Hach',
-  'Piña 1':'Familia Piña · Grupo 1','Ibarra':'Familia Ibarra','Piña 2':'Familia Piña · Grupo 2'
+  'Piña 1':'Familia Piña · Grupo 1','Ibarra':'Familia Ibarra','Piña 2':'Familia Piña · Grupo 2',
+  'Extras':'Familia Extras'
 }
 
 function shuffleFamilyPhotos(photos: FamilyMemoryPhoto[]) {
