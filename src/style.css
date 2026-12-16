@@ -650,3 +650,59 @@
   .certificate-description{font-size:11pt!important}
   .certificate-pineapple{font-size:25pt!important}
 }
+
+
+/* CERTIFICADOS DESCARGABLES Y EDITOR DE NOMBRES */
+.certificate-status-panel{margin:18px 0;padding:18px;border:1px solid rgba(216,182,106,.28);border-radius:12px;background:linear-gradient(140deg,rgba(216,182,106,.09),rgba(255,255,255,.02))}
+.certificate-status-panel>strong{display:block;color:#e8cb83;font-size:11px;letter-spacing:1.8px}
+.certificate-status-panel>span{display:block;margin-top:7px;color:#f0e5d2;font-size:14px}
+.certificate-status-panel .progress-track{margin:14px 0 8px}
+.certificate-status-panel p{margin:8px 0 0;color:#b8ad9a;font-size:11px;line-height:1.6}
+.certificate-toolbar{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin:18px 0 25px}
+.certificate-toolbar .primary-button{justify-content:center;gap:9px;margin:0}
+.certificate-secondary-button,.certificate-download-actions button{display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border:1px solid rgba(216,182,106,.35);border-radius:9px;background:rgba(216,182,106,.08);color:#e8d29d;font-size:12px;cursor:pointer}
+.certificate-secondary-button:disabled,.certificate-toolbar button:disabled,.certificate-download-actions button:disabled{opacity:.45;cursor:not-allowed}
+.distinction-override-list{margin:24px 0;padding:18px;border:1px solid rgba(216,182,106,.18);border-radius:12px;background:rgba(255,255,255,.02)}
+.distinction-override-list h3{margin:0 0 8px;color:#f5ead7;font:22px 'Playfair Display'}
+.distinction-override-row{display:grid;grid-template-columns:1fr minmax(220px,1fr);gap:12px;align-items:center;padding:11px 0;border-top:1px solid rgba(216,182,106,.12)}
+.distinction-override-row>span{display:flex;flex-direction:column;gap:5px}
+.distinction-override-row small{color:#d8b66a;font-size:8px;letter-spacing:1.3px}
+.distinction-override-row b{color:#eee2ce;font-size:12px}
+.certificate-kind-section{margin:25px 0 36px}
+.certificate-kind-heading{display:flex;align-items:end;justify-content:space-between;gap:10px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(216,182,106,.28)}
+.certificate-kind-heading small{color:#d8b66a;font-size:9px;letter-spacing:2px}
+.certificate-kind-heading h2{margin:4px 0 0;color:#f5ead7;font:25px 'Playfair Display'}
+.certificate-kind-heading>span{color:#b8ad9a;font-size:10px}
+.certificate-record{margin:18px 0 30px}
+.certificate-download-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.certificate-download-actions>span{color:#d8b66a;font-size:9px;letter-spacing:1.5px}
+.certificate-download-actions button{padding:8px 12px;font-size:10px}
+.piña-certificate{aspect-ratio:1.414/1;min-height:0;padding:20px}
+.certificate-person-photo,.certificate-person-initial{width:76px;height:76px;margin:10px 0 0;border:3px solid #d8b66a;border-radius:50%;object-fit:cover}
+.certificate-person-initial{display:grid;place-items:center;background:#f1e6d0;color:#8b641f;font:26px Georgia}
+.certificate-honorifica{border-color:#557b69}
+.certificate-honorifica:before{border-color:#8aa99a}
+.certificate-honorifica .certificate-title,.certificate-honorifica .certificate-recipient,.certificate-honorifica .certificate-award-name{color:#557b69}
+.certificate-honorifica .certificate-kicker,.certificate-honorifica .certificate-recognition{color:#557b69}
+.certificate-extraordinaria{border-color:#8b4b43}
+.certificate-extraordinaria:before{border-color:#bd8278}
+.certificate-extraordinaria .certificate-title,.certificate-extraordinaria .certificate-recipient,.certificate-extraordinaria .certificate-award-name{color:#8b4b43}
+.certificate-extraordinaria .certificate-kicker,.certificate-extraordinaria .certificate-recognition{color:#8b4b43}
+.certificate-principal{border-color:#b57b17}
+.participant-name-editor{display:block;width:100%;margin:10px 0;color:#d8c49a;font-size:10px}
+.participant-name-editor input{display:block;width:100%;margin-top:6px}
+.save-participant-name{width:100%;padding:9px;border:1px solid rgba(216,182,106,.28);border-radius:8px;background:rgba(216,182,106,.08);color:#e8d29d;font-size:11px;cursor:pointer}
+.save-participant-name:disabled{opacity:.5}
+@media(max-width:650px){.certificate-toolbar{grid-template-columns:1fr}.distinction-override-row{grid-template-columns:1fr}.certificate-kind-heading h2{font-size:20px}.piña-certificate{aspect-ratio:1.414/1;min-height:260px;padding:12px}.certificate-person-photo,.certificate-person-initial{width:48px;height:48px}.certificate-title{font-size:32px;letter-spacing:4px}.certificate-recipient{font-size:27px;margin:8px 0}.certificate-award-name{font-size:18px}.certificate-description{font-size:9px}.certificate-medal{font-size:25px;margin:5px 0}.certificate-footer{font-size:8px;margin-top:5px}}
+@media print{
+  @page{size:A4 landscape;margin:0}
+  body *{visibility:hidden!important}
+  .distinctions-print-area,.distinctions-print-area *{visibility:visible!important}
+  .distinctions-print-area{position:absolute!important;inset:0!important;width:100%!important;padding:0!important;margin:0!important;background:#fff!important;color:#161616!important}
+  .distinctions-print-heading{display:block!important}
+  .certificate-status-panel,.certificate-toolbar,.distinction-override-list,.certificate-download-actions,.certificate-kind-heading,.admin-results>.dashboard-actions,.admin-results>.privacy-note{display:none!important}
+  .certificate-kind-section{margin:0!important;padding:0!important}
+  .certificate-record{margin:0!important;padding:0!important;break-after:page!important;page-break-after:always!important}
+  .piña-certificate{width:100%!important;height:100vh!important;min-height:0!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;box-shadow:none!important;break-after:page!important;page-break-after:always!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .certificate-record:last-child{break-after:auto!important;page-break-after:auto!important}
+}
