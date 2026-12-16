@@ -709,3 +709,13 @@
 }
 
 .admin-login-error{padding:10px 12px;border:1px solid #874b3d;border-radius:7px;background:#4a241e;color:#ffd9cd;font-size:11px;line-height:1.5}
+
+
+/* Revelar una foto independiente por cada ganador en caso de empate */
+.award-winner-photos{display:flex;justify-content:center;align-items:flex-start;flex-wrap:wrap;gap:clamp(16px,4vw,48px);width:100%;margin:8px auto}
+.award-winner-person{display:flex;flex-direction:column;align-items:center;min-width:0;max-width: min(42vw,350px);animation:awardWinnerReveal 1.15s cubic-bezier(.16,1,.3,1) both}
+.award-winner-person .award-winner-photo{flex:0 0 auto}
+.award-winner-person h2{max-width:100%;text-align:center;overflow-wrap:anywhere}
+.award-winner-photos-tied .award-winner-photo{width:clamp(145px,25vh,285px);height:clamp(145px,25vh,285px)}
+.award-winner-photos-tied .award-winner-person h2{font-size:clamp(25px,4.5vw,48px)}
+@media(max-width:600px){.award-winner-photos{gap:10px}.award-winner-person{max-width:46%}.award-winner-photos-tied .award-winner-photo{width:min(38vw,170px);height:min(38vw,170px)}.award-winner-photos-tied .award-winner-person h2{font-size:clamp(18px,5vw,27px)}}
