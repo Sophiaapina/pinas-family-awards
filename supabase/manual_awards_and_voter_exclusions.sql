@@ -42,7 +42,7 @@ with check (is_manual = true);
 -- Almacenamiento público de las fotos de premios manuales.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('manual-award-photos', 'manual-award-photos', true, 8388608,
-        array['image/jpeg','image/png','image/webp','image/gif'])
+        array['image/jpeg','image/png','image/webp','image/gif','image/heic','image/avif'])
 on conflict (id) do update
 set public = true, file_size_limit = 8388608,
     allowed_mime_types = array['image/jpeg','image/png','image/webp','image/gif'];
@@ -88,7 +88,7 @@ begin
   select count(*) into active_count
   from public.categories where active = true and is_manual = false;
   if jsonb_array_length(p_selections) <> active_count then
-    raise exception 'Debes responder todas las categorías.'
+    raise exception 'Debes responder todas las categorías.';
   end if;
 
   for item in select * from jsonb_array_elements(p_selections)
