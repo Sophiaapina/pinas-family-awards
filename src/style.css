@@ -610,20 +610,43 @@
 .award-extraordinary-complete{font:500 20px 'Playfair Display';color:#e5c77d}
 @media(max-width:850px){.award-extraordinary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.award-extraordinary-screen{width:calc(100vw - 30px);max-height:calc(100vh - 105px)}.award-extraordinary-card{min-height:125px}}
 @media(max-width:480px){.distinction-admin-top{align-items:flex-start;flex-direction:column}.award-extraordinary-grid{gap:7px}.award-extraordinary-card{min-height:112px;padding:10px 6px}.award-extraordinary-winner img,.award-extraordinary-winner i{width:36px;height:36px}.award-extraordinary-winner>span{font-size:10px}}
+/* Certificados individuales estilo pergamino dorado */
+.distinction-print-group{margin:20px 0 28px}
+.distinction-admin-controls{padding:14px 16px;margin-bottom:14px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}
+.distinction-admin-controls>p{color:var(--muted);font-size:12px;line-height:1.5}
+.piña-certificate{position:relative;display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1.414/1;min-height:430px;box-sizing:border-box;padding:25px;background:#fffdf8;color:#4b3b20;overflow:hidden;border:2px solid #c99a38;box-shadow:0 8px 28px rgba(0,0,0,.2);break-after:page;page-break-after:always}
+.piña-certificate:before{content:"";position:absolute;inset:12px;border:1px solid #d8b66a;pointer-events:none}
+.piña-certificate:after{content:"";position:absolute;inset:18px;border:1px solid rgba(183,132,40,.34);pointer-events:none}
+.certificate-inner-frame{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;padding:22px 8%;box-sizing:border-box;text-align:center}
+.certificate-kicker{font-size:10px;letter-spacing:4px;color:#9b742e;margin-bottom:13px}
+.certificate-title{font-family:Georgia,serif;font-size:clamp(42px,6vw,76px);font-weight:500;letter-spacing:9px;line-height:1;color:#b57b17;margin:0 0 10px}
+.certificate-recognition{font-family:Georgia,serif;font-size:12px;letter-spacing:2px;color:#51452f}
+.certificate-recipient{font-family:"Brush Script MT","Segoe Script",cursive;font-size:clamp(34px,5vw,58px);font-style:italic;color:#b78324;margin:20px 0 12px}
+.certificate-rule{width:58%;height:1px;background:#b8a98c;margin:0 auto 18px}
+.certificate-award-label{font-size:10px;letter-spacing:2px;color:#76684e;margin-bottom:8px}
+.certificate-award-name{font-family:Georgia,serif;font-size:clamp(22px,3vw,34px);color:#8d641c;margin:0 0 10px}
+.certificate-description{max-width:72%;font-family:Georgia,serif;font-size:13px;line-height:1.5;color:#665b48;margin:0}
+.certificate-medal{font-size:44px;line-height:1;margin:15px 0 8px}
+.certificate-footer{display:flex;justify-content:space-between;gap:40px;width:78%;margin-top:10px;padding-top:9px;border-top:1px solid #d6c9ae;color:#74664c;font-family:Georgia,serif;font-size:12px}
+.certificate-pineapple{position:absolute;z-index:2;font-size:27px;filter:sepia(.65) saturate(1.3)}
+.certificate-pineapple-tl{top:22px;left:24px}.certificate-pineapple-tr{top:22px;right:24px}
+.certificate-pineapple-bl{bottom:22px;left:24px}.certificate-pineapple-br{bottom:22px;right:24px}
+@media(max-width:700px){.piña-certificate{min-height:320px;padding:16px}.certificate-inner-frame{padding:18px 5%}.certificate-title{font-size:38px;letter-spacing:5px}.certificate-recipient{font-size:34px}.certificate-description{max-width:90%;font-size:10px}.certificate-footer{width:90%;font-size:9px;gap:10px}}
 @media print{
-  @page{size:A4 portrait;margin:13mm}
-  body{background:#fff!important;color:#161616!important;min-width:0!important}
+  @page{size:A4 landscape;margin:8mm}
+  html,body,#root{width:100%!important;height:auto!important;min-width:0!important;margin:0!important;padding:0!important;background:#fff!important}
   body *{visibility:hidden!important}
   .distinctions-print-area,.distinctions-print-area *{visibility:visible!important}
   .distinctions-print-area{position:absolute!important;left:0!important;top:0!important;width:100%!important;padding:0!important;margin:0!important;background:#fff!important;color:#161616!important}
-  .distinctions-print-heading{display:block!important}
+  .distinctions-print-heading{display:block!important;text-align:center!important;padding:0!important;margin:0 0 5mm!important}
   .distinctions-print-heading p,.distinctions-print-heading h2,.distinctions-print-heading span{color:#161616!important}
-  .distinction-admin-card{background:#fff!important;border:1px solid #bbb!important;color:#161616!important;padding:10px 12px!important;margin:7px 0!important;box-shadow:none!important}
-  .distinction-admin-card h3,.distinction-admin-card p,.distinction-admin-winner strong,.distinction-admin-top>b{color:#161616!important}
-  .distinction-admin-card>p{margin:5px 0 8px!important}
-  .distinction-admin-winners{margin:8px 0!important}
-  .distinction-admin-winner{background:#fff!important;border:1px solid #ccc!important}
-  .distinction-admin-winner img,.distinction-avatar{width:32px!important;height:32px!important}
-  .distinction-override-label{display:none!important}
-  .admin-result-card{break-inside:avoid!important}
+  .distinction-admin-controls,.distinction-print-group>.admin-no-winner{display:none!important}
+  .distinction-print-group{margin:0!important;padding:0!important}
+  .piña-certificate{width:100%!important;height:190mm!important;min-height:0!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;box-shadow:none!important;break-after:page!important;page-break-after:always!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .piña-certificate:last-of-type{break-after:auto!important;page-break-after:auto!important}
+  .certificate-title{font-size:64pt!important}
+  .certificate-recipient{font-size:42pt!important}
+  .certificate-award-name{font-size:27pt!important}
+  .certificate-description{font-size:11pt!important}
+  .certificate-pineapple{font-size:25pt!important}
 }
