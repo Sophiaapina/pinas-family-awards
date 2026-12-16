@@ -643,7 +643,7 @@
   .distinction-admin-controls,.distinction-print-group>.admin-no-winner{display:none!important}
   .distinction-print-group{margin:0!important;padding:0!important}
   .piña-certificate{width:100%!important;height:190mm!important;min-height:0!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;box-shadow:none!important;break-after:page!important;page-break-after:always!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
-  .piña-certificate:last-of-type{break-after:auto!important;page-break-after:auto!important}
+  .distinction-print-group:last-child .piña-certificate:last-of-type{break-after:auto!important;page-break-after:auto!important}
   .certificate-title{font-size:64pt!important}
   .certificate-recipient{font-size:42pt!important}
   .certificate-award-name{font-size:27pt!important}
