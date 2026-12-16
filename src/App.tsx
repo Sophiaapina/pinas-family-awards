@@ -279,7 +279,8 @@ export default function App() {
         const person=personIndex>=0&&personIndex<realColumns?children[personIndex]:null
         if(!person){result[category.id]=null;return}
         const total=voteTotal(category.id,person.id)
-        result[category.id]={person,total}
+        const tiedChildren=total>0?children.filter(candidate=>voteTotal(category.id,candidate.id)===total):[person]
+        result[category.id]={person,total,coWinners:tiedChildren}
       })
     }
 
