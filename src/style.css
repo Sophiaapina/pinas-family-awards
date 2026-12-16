@@ -574,3 +574,56 @@
 .album-photo-open video{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#090807}
 .album-lightbox>video{max-width:min(92vw,1100px);max-height:76vh;border-radius:5px;background:#000}
 @media(max-width:600px){.album-upload-panel{padding:15px 12px}.album-upload-controls{flex-direction:column}.album-upload-controls select,.album-upload-button{width:100%;box-sizing:border-box}.album-upload-heading strong{font-size:19px}}
+
+
+/* Distinciones extraordinarias: administración e impresión */
+.distinctions-print-heading{display:none;text-align:center;padding:10px 0 18px}
+.distinctions-print-heading p{font-size:10px;letter-spacing:3px;color:var(--gold)}
+.distinctions-print-heading h2{font:500 32px 'Playfair Display';margin:8px 0;color:#f6f0e5}
+.distinctions-print-heading span{font-size:11px;color:var(--muted)}
+.distinction-admin-card{break-inside:avoid}
+.distinction-admin-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.distinction-admin-top>b{font-size:11px;color:var(--gold)}
+.distinction-admin-card>p{font-size:12px;color:var(--muted);line-height:1.55}
+.distinction-admin-winners{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
+.distinction-admin-winner{display:flex;align-items:center;gap:9px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:rgba(216,182,106,.07)}
+.distinction-admin-winner img,.distinction-avatar{width:42px;height:42px;object-fit:cover;border-radius:50%;display:grid;place-items:center;background:#342816;color:var(--gold);font-weight:700}
+.distinction-override-label{display:grid;gap:7px;margin-top:14px;font-size:11px;color:#c9bda8}
+.admin-input{width:100%;padding:11px 12px;border:1px solid #51452f;border-radius:7px;background:#171510;color:#f6f0e5;outline:none}
+.distinctions-print-heading{display:none}
+.award-extraordinary-screen{width:min(1240px,calc(100vw - 70px));max-height:calc(100vh - 130px);overflow:auto;margin:auto;text-align:center;padding:10px 0 24px;position:relative;z-index:1}
+.award-extraordinary-screen>h1{font:500 clamp(34px,5vw,58px)/1.05 'Playfair Display';color:#f7f0e4;margin:10px 0}
+.award-extraordinary-subtitle{font-size:12px;color:#b9ad98;letter-spacing:1px;margin:0 0 24px}
+.award-extraordinary-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.award-extraordinary-card{min-height:150px;padding:15px 10px;border:1px solid rgba(216,182,106,.23);border-radius:12px;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(30,23,13,.92));display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:9px;transition:border-color .35s,background .35s,transform .35s}
+.award-extraordinary-card>small{font-size:8px;letter-spacing:2px;color:#bda36b}
+.award-extraordinary-card h2{font:500 clamp(13px,1.3vw,17px)/1.2 'Playfair Display';margin:0;color:#e8dcc4}
+.award-extraordinary-card.is-current{border-color:#f0ce79;box-shadow:0 0 25px rgba(216,182,106,.25);transform:translateY(-3px);background:linear-gradient(145deg,rgba(216,182,106,.2),rgba(30,23,13,.96))}
+.award-extraordinary-card.is-revealed{border-color:rgba(216,182,106,.55)}
+.award-extraordinary-winner{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.award-extraordinary-winner>span{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:#f7e8c7}
+.award-extraordinary-winner img,.award-extraordinary-winner i{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);display:grid;place-items:center;background:#342816;color:var(--gold);font-style:normal;font-size:18px}
+.award-extraordinary-hidden{display:grid;gap:5px;color:#b99750;font-size:25px}
+.award-extraordinary-hidden span{font:700 8px 'DM Sans';letter-spacing:2px;color:#8c806c}
+.award-extraordinary-progress{font-size:11px;color:#c8b58c;letter-spacing:1px;margin:16px 0 10px}
+.award-extraordinary-next{border:1px solid #d8b66a;border-radius:7px;background:linear-gradient(110deg,#d9bb76,#a9823d);color:#1a150c;padding:12px 24px;font-weight:700;cursor:pointer}
+.award-extraordinary-complete{font:500 20px 'Playfair Display';color:#e5c77d}
+@media(max-width:850px){.award-extraordinary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.award-extraordinary-screen{width:calc(100vw - 30px);max-height:calc(100vh - 105px)}.award-extraordinary-card{min-height:125px}}
+@media(max-width:480px){.distinction-admin-top{align-items:flex-start;flex-direction:column}.award-extraordinary-grid{gap:7px}.award-extraordinary-card{min-height:112px;padding:10px 6px}.award-extraordinary-winner img,.award-extraordinary-winner i{width:36px;height:36px}.award-extraordinary-winner>span{font-size:10px}}
+@media print{
+  @page{size:A4 portrait;margin:13mm}
+  body{background:#fff!important;color:#161616!important;min-width:0!important}
+  body *{visibility:hidden!important}
+  .distinctions-print-area,.distinctions-print-area *{visibility:visible!important}
+  .distinctions-print-area{position:absolute!important;left:0!important;top:0!important;width:100%!important;padding:0!important;margin:0!important;background:#fff!important;color:#161616!important}
+  .distinctions-print-heading{display:block!important}
+  .distinctions-print-heading p,.distinctions-print-heading h2,.distinctions-print-heading span{color:#161616!important}
+  .distinction-admin-card{background:#fff!important;border:1px solid #bbb!important;color:#161616!important;padding:10px 12px!important;margin:7px 0!important;box-shadow:none!important}
+  .distinction-admin-card h3,.distinction-admin-card p,.distinction-admin-winner strong,.distinction-admin-top>b{color:#161616!important}
+  .distinction-admin-card>p{margin:5px 0 8px!important}
+  .distinction-admin-winners{margin:8px 0!important}
+  .distinction-admin-winner{background:#fff!important;border:1px solid #ccc!important}
+  .distinction-admin-winner img,.distinction-avatar{width:32px!important;height:32px!important}
+  .distinction-override-label{display:none!important}
+  .admin-result-card{break-inside:avoid!important}
+}
