@@ -364,9 +364,10 @@ export default function App() {
     let selfieUrl = selected.selfie_photo_url || null
     let familyPath = selected.favorite_family_photo_url || null
     if (validSelfie) {
-      const ext = selfieFile.name.split('.').pop()?.toLowerCase() || 'jpg'
+      const file = validSelfie
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
       const path = selected.id + '-selfie-' + Date.now() + '.' + ext
-      const { error } = await supabase.storage.from('participant-photos').upload(path, selfieFile, { upsert:false, cacheControl:'0', contentType:selfieFile.type })
+      const { error } = await supabase.storage.from('participant-photos').upload(path, file, { upsert:false, cacheControl:'0', contentType:file.type })
       if (error) { setMessage('No se pudo subir tu foto: ' + error.message); setUploadingMemories(false); return }
       selfieUrl = supabase.storage.from('participant-photos').getPublicUrl(path).data.publicUrl
     }
