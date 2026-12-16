@@ -749,7 +749,7 @@ export default function App() {
       {categories.length===0 ? <div className="notice error">No hay categorías activas. El administrador debe configurar la boleta.</div> : (() => {
         const cat = orderedVotingCategories[currentCategoryIndex]
         if (!cat) return null
-        const candidates = participants.filter(person => (cat.group_type==='mixed' || person.age_group===cat.group_type) && person.id!==selected.id)
+        const candidates = participants.filter(person => person.can_vote !== false && (cat.group_type==='mixed' || person.age_group===cat.group_type) && person.id!==selected.id)
         const answered = orderedVotingCategories.filter(category => !!selections[category.id]).length
         const sectionLabel = cat.group_type==='adult' ? 'PREMIOS PARA ADULTOS' : cat.group_type==='child' ? 'PREMIOS PARA NIÑOS' : 'MENCIONES HONORÍFICAS'
         const isGroupStart = groupPosition === 0
