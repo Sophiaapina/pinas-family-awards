@@ -293,6 +293,7 @@ export default function App() {
         twoPlus: mentioned.filter(entry => entry.total >= 2).length,
         peakVotes,
         relativeMentions: mentioned.filter(entry => entry.leader > 0 && entry.total / entry.leader >= .25).length,
+        strongMentions: mentioned.filter(entry => entry.leader > 0 && entry.total / entry.leader >= .5).length,
         concentration: totalVotes ? peakVotes / totalVotes : 0
       }
     })
@@ -305,7 +306,7 @@ export default function App() {
       { id:'mas-mencionado', title:'El Más Mencionado', description:'Quien acumuló más votos sumando los premios principales de adultos y niños.', metricLabel:'Votos totales', winnerIds:best(item=>item.totalVotes), score:max(item=>item.totalVotes) },
       { id:'omnipresente', title:'El Omnipresente', description:'Quien recibió al menos un voto en más categorías diferentes.', metricLabel:'Categorías con votos', winnerIds:best(item=>item.categoryCount), score:max(item=>item.categoryCount) },
       { id:'favorito', title:'El Favorito de la Familia', description:'Quien quedó en primer lugar en más categorías. Los empates también cuentan.', metricLabel:'Primeros lugares', winnerIds:best(item=>item.firstPlaces), score:max(item=>item.firstPlaces) },
-      { id:'consentido', title:'El Consentido de Todos', description:'Quien consiguió votos en más categorías distintas con al menos dos votos recibidos.', metricLabel:'Categorías con 2+ votos', winnerIds:best(item=>item.twoPlus), score:max(item=>item.twoPlus) },
+      { id:'consentido', title:'El Consentido de Todos', description:'Quien estuvo más cerca de alcanzar al líder en distintas categorías: recibió al menos la mitad de los votos del primer lugar.', metricLabel:'Categorías a mitad del primer lugar', winnerIds:best(item=>item.strongMentions), score:max(item=>item.strongMentions) },
       { id:'sorpresa', title:'La Sorpresa del Año', description:'Quien alcanzó la mayor cantidad de votos en una sola categoría.', metricLabel:'Mayor cantidad en una categoría', winnerIds:best(item=>item.peakVotes), score:max(item=>item.peakVotes) },
       { id:'todoterreno', title:'El Todoterreno', description:'Quien apareció entre los tres primeros lugares en más categorías.', metricLabel:'Apariciones en top 3', winnerIds:best(item=>item.topThree), score:max(item=>item.topThree) },
       { id:'casi-casi', title:'El Casi Casi', description:'Quien acumuló más segundos lugares en las votaciones.', metricLabel:'Segundos lugares', winnerIds:best(item=>item.secondPlaces), score:max(item=>item.secondPlaces) },
