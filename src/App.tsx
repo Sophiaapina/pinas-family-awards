@@ -312,12 +312,12 @@ export default function App() {
   }), [categories])
 
   const orderedVotingCategories = useMemo(() => [...votingGroups.adult, ...votingGroups.child, ...votingGroups.mixed], [votingGroups])
-  const currentVotingGroup = categories[currentCategoryIndex]?.group_type || 'adult'
+  const currentVotingGroup = orderedVotingCategories[currentCategoryIndex]?.group_type || 'adult'
   const groupTitle = currentVotingGroup === 'adult' ? 'Premios para adultos' : currentVotingGroup === 'child' ? 'Premios para niños' : 'Menciones honoríficas'
   const groupSubtitle = currentVotingGroup === 'adult' ? 'Es momento de reconocer a las grandes personalidades de la familia.' : currentVotingGroup === 'child' ? 'Ahora les toca brillar a los más pequeños de la familia.' : 'Reconocimientos especiales en los que puede participar toda la familia.'
   const groupEmoji = currentVotingGroup === 'adult' ? '🥂' : currentVotingGroup === 'child' ? '⭐' : '✨'
   const groupCategories = votingGroups[currentVotingGroup]
-  const groupPosition = groupCategories.findIndex(category => category.id === categories[currentCategoryIndex]?.id)
+  const groupPosition = groupCategories.findIndex(category => category.id === orderedVotingCategories[currentCategoryIndex]?.id)
   const groupIndex = currentVotingGroup === 'adult' ? 0 : currentVotingGroup === 'child' ? 1 : 2
   const groupNames: ('adult'|'child'|'mixed')[] = ['adult','child','mixed']
   const nextGroup = groupNames[groupIndex + 1] || null
@@ -417,7 +417,7 @@ export default function App() {
 
   async function submitVote() {
     if (!selected) return
-    if (Object.keys(selections).length !== categories.length) {
+    if (orderedVotingCategories.some(category => !selections[category.id])) {
       setMessage('Responde todas las categorías antes de enviar tu votación.')
       return
     }
@@ -426,7 +426,7 @@ export default function App() {
       return
     }
     setBusy(true); setMessage('')
-    const ballot = categories.map(c=>({category_id:c.id,candidate_id:selections[c.id]}))
+    const ballot = orderedVotingCategories.map(c=>({category_id:c.id,candidate_id:selections[c.id]}))
     const { error } = await supabase.rpc('submit_family_ballot', {
       p_participant_id:selected.id,
       p_selections:ballot
@@ -711,15 +711,15 @@ export default function App() {
       <p className="intro">Tu votación está dividida en tres etapas. Tus respuestas se guardan automáticamente en este dispositivo.</p>
       <div className="voter-pill"><ShieldCheck size={16}/> Votando como {selected.name}</div>
       {categories.length===0 ? <div className="notice error">No hay categorías activas. El administrador debe configurar la boleta.</div> : (() => {
-        const cat = categories[currentCategoryIndex]
+        const cat = orderedVotingCategories[currentCategoryIndex]
         if (!cat) return null
         const candidates = participants.filter(person => (cat.group_type==='mixed' || person.age_group===cat.group_type) && person.id!==selected.id)
-        const answered = categories.filter(category => !!selections[category.id]).length
+        const answered = orderedVotingCategories.filter(category => !!selections[category.id]).length
         const sectionLabel = cat.group_type==='adult' ? 'PREMIOS PARA ADULTOS' : cat.group_type==='child' ? 'PREMIOS PARA NIÑOS' : 'MENCIONES HONORÍFICAS'
         const isGroupStart = groupPosition === 0
         const isGroupEnd = groupPosition === groupCategories.length - 1
         const nextIndex = currentCategoryIndex + 1
-        const nextCategory = categories[nextIndex]
+        const nextCategory = orderedVotingCategories[nextIndex]
         const goNext = () => {
           setCurrentCategoryIndex(nextIndex)
           if (nextCategory && nextCategory.group_type !== cat.group_type) setVotingIntroGroup(nextCategory.group_type)
@@ -745,7 +745,7 @@ export default function App() {
             <div className="ballot-progress">
               <div className="ballot-progress-head"><span>{sectionLabel}</span><b>{groupPosition+1} de {groupCategories.length}</b></div>
               <div className="ballot-progress-track"><span style={{width:`${(groupPosition+1)/Math.max(1,groupCategories.length)*100}%`}}/></div>
-              <small>{answered} de {categories.length} respuestas guardadas en total</small>
+              <small>{answered} de {orderedVotingCategories.length} respuestas guardadas en total</small>
             </div>
             <div className="category-card ballot-step-card" key={cat.id}>
               <div className="category-number">{String(groupPosition+1).padStart(2,'0')}</div>
@@ -766,7 +766,7 @@ export default function App() {
                 ? <button className="primary-button ballot-next-button" disabled={!selections[cat.id]} onClick={goNext}>Siguiente categoría <span>→</span></button>
                 : nextGroup
                   ? <button className="primary-button ballot-next-button" disabled={!selections[cat.id]} onClick={goNext}>Terminar {cat.group_type==='adult'?'premios de adultos':'premios para niños'} <span>→</span></button>
-                  : <button className="primary-button ballot-next-button" disabled={busy||!selections[cat.id]||answered!==categories.length} onClick={submitVote}>{busy?'Enviando voto…':'Enviar mi votación'} <span>✦</span></button>}
+                  : <button className="primary-button ballot-next-button" disabled={busy||!selections[cat.id]||answered!==orderedVotingCategories.length} onClick={submitVote}>{busy?'Enviando voto…':'Enviar mi votación'} <span>✦</span></button>}
             </div>
             <div className="ballot-save-note"><ShieldCheck size={14}/> Respuesta guardada automáticamente en este dispositivo.</div>
             <button className="save-later-button" onClick={()=>{setPage('home');setMessage('')}}>Guardar y continuar después</button>
