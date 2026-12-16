@@ -325,13 +325,15 @@ export default function App() {
   async function uploadExtraFamilyPhotos(person: Participant, files: FileList | null) {
     const selectedFiles = Array.from(files || [])
     if (!selectedFiles.length) return
-    if (selectedFiles.some(file => !file.type.startsWith('image/') || file.size > 8 * 1024 * 1024)) {
-      setPhotoMessage('Usa imágenes de máximo 8 MB cada una.')
+    const validFiles = selectedFiles.filter(file => file.type.startsWith('image/') && file.size <= 8 * 1024 * 1024)
+    const rejectedCount = selectedFiles.length - validFiles.length
+    if (!validFiles.length) {
+      setPhotoMessage('No encontramos fotos válidas. Usa imágenes de máximo 8 MB cada una.')
       return
     }
-    setMemoryUploadBusy(person.id); setPhotoMessage('')
+    setMemoryUploadBusy(person.id); setPhotoMessage(rejectedCount ? rejectedCount + ' archivo(s) no válido(s) se omitieron automáticamente. ' : '')
     const rows: {participant_id:string;storage_path:string}[] = []
-    for (const [index,file] of selectedFiles.entries()) {
+    for (const [index,file] of validFiles.entries()) {
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
       const path = person.id + '-family-extra-' + Date.now() + '-' + index + '.' + ext
       const { error } = await supabase.storage.from('family-memories').upload(path, file, { upsert:false, cacheControl:'3600', contentType:file.type })
@@ -348,20 +350,20 @@ export default function App() {
       setMemoryUploadBusy(null)
       return
     }
-    setPhotoMessage('¡Se agregaron ' + rows.length + (rows.length === 1 ? ' foto' : ' fotos') + ' para ' + person.name + '!')
+    setPhotoMessage((rejectedCount ? rejectedCount + ' archivo(s) no válido(s) se omitieron. ' : '') + '¡Se agregaron ' + rows.length + (rows.length === 1 ? ' foto' : ' fotos') + ' para ' + person.name + '!')
     setMemoryUploadBusy(null)
     await loadData()
   }
 
   async function uploadVotingPhotos(returnToHome = false) {
     if (!selected) return
-    for (const file of [selfieFile, ...familyPhotoFiles]) {
-      if (file && (!file.type.startsWith('image/') || file.size > 8 * 1024 * 1024)) { setMessage('Usa imágenes de máximo 8 MB cada una.'); return }
-    }
-    setUploadingMemories(true); setMessage('')
+    const validSelfie = selfieFile && selfieFile.type.startsWith('image/') && selfieFile.size <= 8 * 1024 * 1024 ? selfieFile : null
+    const validFamilyFiles = familyPhotoFiles.filter(file => file.type.startsWith('image/') && file.size <= 8 * 1024 * 1024)
+    const rejectedCount = familyPhotoFiles.length - validFamilyFiles.length + (selfieFile && !validSelfie ? 1 : 0)
+    setUploadingMemories(true); setMessage(rejectedCount ? rejectedCount + ' archivo(s) no válido(s) se omitieron automáticamente; continuamos con las fotos válidas.' : '')
     let selfieUrl = selected.selfie_photo_url || null
     let familyPath = selected.favorite_family_photo_url || null
-    if (selfieFile) {
+    if (validSelfie) {
       const ext = selfieFile.name.split('.').pop()?.toLowerCase() || 'jpg'
       const path = selected.id + '-selfie-' + Date.now() + '.' + ext
       const { error } = await supabase.storage.from('participant-photos').upload(path, selfieFile, { upsert:false, cacheControl:'0', contentType:selfieFile.type })
@@ -369,7 +371,7 @@ export default function App() {
       selfieUrl = supabase.storage.from('participant-photos').getPublicUrl(path).data.publicUrl
     }
     const newMemoryRows: {participant_id:string;storage_path:string}[] = []
-    for (const [index,file] of familyPhotoFiles.entries()) {
+    for (const [index,file] of validFamilyFiles.entries()) {
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
       const path = selected.id + '-family-' + Date.now() + '-' + index + '.' + ext
       const { error } = await supabase.storage.from('family-memories').upload(path, file, { upsert:false, cacheControl:'3600', contentType:file.type })
@@ -381,7 +383,7 @@ export default function App() {
       const { error } = await supabase.from('family_memory_photos').insert(newMemoryRows)
       if (error) { setMessage('No se pudieron registrar las fotos. Ejecuta el SQL actualizado de recuerdos. ' + error.message); setUploadingMemories(false); return }
     }
-    if (selfieFile || familyPhotoFiles.length) {
+    if (validSelfie || validFamilyFiles.length) {
       const { error } = await supabase.from('participants').update({ selfie_photo_url:selfieUrl, favorite_family_photo_url:familyPath }).eq('id',selected.id)
       if (error) { setMessage('Las fotos se subieron, pero no se pudo actualizar el participante. ' + error.message); setUploadingMemories(false); return }
     }
@@ -509,14 +511,15 @@ export default function App() {
     const selectedFiles = Array.from(files || [])
     if (!selectedFiles.length) return
     if (!person) { setAlbumUploadMessage('Primero selecciona tu nombre.'); return }
-    const valid = selectedFiles.every(file =>
+    const validFiles = selectedFiles.filter(file =>
       (file.type.startsWith('image/') && file.size <= 8 * 1024 * 1024) ||
       (file.type.startsWith('video/') && file.size <= 100 * 1024 * 1024)
     )
-    if (!valid) { setAlbumUploadMessage('Cada foto debe pesar máximo 8 MB y cada video máximo 100 MB.'); return }
-    setAlbumUploadBusy(true); setAlbumUploadMessage('Subiendo tus recuerdos…')
+    const rejectedCount = selectedFiles.length - validFiles.length
+    if (!validFiles.length) { setAlbumUploadMessage('No encontramos archivos válidos. Fotos: máximo 8 MB; videos: máximo 100 MB.') ; return }
+    setAlbumUploadBusy(true); setAlbumUploadMessage(rejectedCount ? rejectedCount + ' archivo(s) no válido(s) se omitieron. Subiendo los demás…' : 'Subiendo tus recuerdos…')
     const rows: {participant_id:string;storage_path:string}[] = []
-    for (const [index,file] of selectedFiles.entries()) {
+    for (const [index,file] of validFiles.entries()) {
       const ext = file.name.split('.').pop()?.toLowerCase() || (file.type.startsWith('video/') ? 'mp4' : 'jpg')
       const path = person.id + '-album-' + Date.now() + '-' + index + '.' + ext
       const { error } = await supabase.storage.from('family-memories').upload(path, file, { upsert:false, cacheControl:'3600', contentType:file.type })
@@ -533,7 +536,7 @@ export default function App() {
       setAlbumUploadBusy(false)
       return
     }
-    setAlbumUploadMessage('¡Listo! Se agregaron ' + rows.length + (rows.length === 1 ? ' recuerdo.' : ' recuerdos.'))
+    setAlbumUploadMessage((rejectedCount ? rejectedCount + ' archivo(s) no válido(s) se omitieron automáticamente. ' : '') + '¡Listo! Se agregaron ' + rows.length + (rows.length === 1 ? ' recuerdo.' : ' recuerdos.'))
     setAlbumUploadBusy(false)
     await refreshFamilyMemoryPhotos()
   }
