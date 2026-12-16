@@ -227,7 +227,7 @@ export default function App() {
   }, [])
 
   const ceremonyWinners = useMemo(() => {
-    const result: Record<string, { person: Participant; total: number } | null> = {}
+    const result: Record<string, { person: Participant; total: number; coWinners?: Participant[] } | null> = {}
     const ordered = [...categories].filter(category => !category.is_manual).sort((a, b) => a.sort_order - b.sort_order)
     categories.filter(category => category.is_manual).forEach(category => {
       const person = participants.find(item => item.id === category.manual_winner_id)
@@ -236,73 +236,60 @@ export default function App() {
     const voteTotal = (categoryId: string, participantId: string) =>
       adminVotes.find(vote => vote.category_id === categoryId && vote.candidate_id === participantId)?.total || 0
 
-    // Los premios de adultos y niños se asignan en conjunto por grupo:
-    // cada persona puede ganar como máximo una categoría y se maximiza la suma total de votos.
-    const bestAssignment = (group: 'adult' | 'child') => {
-      const groupCategories = ordered.filter(category => category.group_type === group)
-      const people = participants.filter(person => person.age_group === group)
-      if (!groupCategories.length || !people.length) return
-      const rows = groupCategories.length
-      const realColumns = people.length
-      const columns = Math.max(rows, realColumns)
-      const weights = groupCategories.map(category =>
-        Array.from({ length: columns }, (_, index) =>
-          index < realColumns ? voteTotal(category.id, people[index].id) : 0
-        )
-      )
+    // Adultos: cada categoría se entrega al primer lugar; si hay empate, ganan todos.
+    ordered.filter(category => category.group_type === 'adult').forEach(category => {
+      const ranked = participants.filter(person => person.age_group === 'adult').map(person => ({
+        person, total: voteTotal(category.id, person.id)
+      })).filter(item => item.total > 0).sort((a,b) => b.total-a.total)
+      if (!ranked.length) { result[category.id] = null; return }
+      const top = ranked.filter(item => item.total === ranked[0].total)
+      result[category.id] = { person: top[0].person, total: top[0].total, coWinners: top.map(item=>item.person) }
+    })
 
-      // Algoritmo húngaro (minimización de costo) sobre votos negativos = máximo global.
-      const u = Array(rows + 1).fill(0)
-      const v = Array(columns + 1).fill(0)
-      const p = Array(columns + 1).fill(0)
-      const way = Array(columns + 1).fill(0)
-      for (let i = 1; i <= rows; i++) {
-        p[0] = i
-        let j0 = 0
-        const minv = Array(columns + 1).fill(Number.POSITIVE_INFINITY)
-        const used = Array(columns + 1).fill(false)
-        do {
-          used[j0] = true
-          const i0 = p[j0]
-          let delta = Number.POSITIVE_INFINITY
-          let j1 = 0
-          for (let j = 1; j <= columns; j++) if (!used[j]) {
-            const cost = -(weights[i0 - 1][j - 1] || 0)
-            const cur = cost - u[i0] - v[j]
-            if (cur < minv[j]) { minv[j] = cur; way[j] = j0 }
-            if (minv[j] < delta) { delta = minv[j]; j1 = j }
+    // Niños: asignación global para que los cinco reciban un premio distinto.
+    // Si hay menos votos en alguna categoría, se conserva la asignación para no dejar a ningún niño fuera.
+    const childCategories = ordered.filter(category => category.group_type === 'child')
+    const children = participants.filter(person => person.age_group === 'child')
+    if (childCategories.length && children.length) {
+      const rows = childCategories.length, realColumns = children.length
+      const columns = Math.max(rows, realColumns)
+      const weights = childCategories.map(category => Array.from({length:columns},(_,index)=>
+        index < realColumns ? voteTotal(category.id, children[index].id) : 0
+      ))
+      const u=Array(rows+1).fill(0), v=Array(columns+1).fill(0), p=Array(columns+1).fill(0), way=Array(columns+1).fill(0)
+      for(let i=1;i<=rows;i++){
+        p[0]=i; let j0=0
+        const minv=Array(columns+1).fill(Number.POSITIVE_INFINITY), used=Array(columns+1).fill(false)
+        do{
+          used[j0]=true; const i0=p[j0]; let delta=Number.POSITIVE_INFINITY, j1=0
+          for(let j=1;j<=columns;j++) if(!used[j]){
+            const cur=-(weights[i0-1][j-1]||0)-u[i0]-v[j]
+            if(cur<minv[j]){minv[j]=cur;way[j]=j0}
+            if(minv[j]<delta){delta=minv[j];j1=j}
           }
-          for (let j = 0; j <= columns; j++) {
-            if (used[j]) { u[p[j]] += delta; v[j] -= delta }
-            else minv[j] -= delta
-          }
-          j0 = j1
-        } while (p[j0] !== 0)
-        do {
-          const j1 = way[j0]
-          p[j0] = p[j1]
-          j0 = j1
-        } while (j0 !== 0)
+          for(let j=0;j<=columns;j++){if(used[j]){u[p[j]]+=delta;v[j]-=delta}else minv[j]-=delta}
+          j0=j1
+        }while(p[j0]!==0)
+        do{const j1=way[j0];p[j0]=p[j1];j0=j1}while(j0!==0)
       }
-      const assigned = Array(rows).fill(-1)
-      for (let j = 1; j <= columns; j++) if (p[j] > 0) assigned[p[j] - 1] = j - 1
-      groupCategories.forEach((category, index) => {
-        const personIndex = assigned[index]
-        const person = personIndex >= 0 && personIndex < realColumns ? people[personIndex] : null
-        const total = person ? voteTotal(category.id, person.id) : 0
-        result[category.id] = person && total > 0 ? { person, total } : null
+      const assigned=Array(rows).fill(-1)
+      for(let j=1;j<=columns;j++)if(p[j]>0)assigned[p[j]-1]=j-1
+      childCategories.forEach((category,index)=>{
+        const personIndex=assigned[index]
+        const person=personIndex>=0&&personIndex<realColumns?children[personIndex]:null
+        if(!person){result[category.id]=null;return}
+        const total=voteTotal(category.id,person.id)
+        result[category.id]={person,total}
       })
     }
 
-    bestAssignment('adult')
-    bestAssignment('child')
-
-    // Las menciones honoríficas (mixed) son independientes y permiten repetir ganador.
+    // Menciones honoríficas: primer lugar por categoría; los empates son co-ganadores.
     ordered.filter(category => category.group_type === 'mixed').forEach(category => {
-      const ranked = participants.map(person => ({
-        person, total: voteTotal(category.id, person.id)
-      })).sort((a, b) => b.total - a.total || a.person.name.localeCompare(b.person.name, 'es'))
-      result[category.id] = ranked[0]?.total ? ranked[0] : null
+      const ranked = participants.map(person => ({person,total:voteTotal(category.id,person.id)}))
+        .filter(item=>item.total>0).sort((a,b)=>b.total-a.total)
+      if(!ranked.length){result[category.id]=null;return}
+      const top=ranked.filter(item=>item.total===ranked[0].total)
+      result[category.id]={person:top[0].person,total:top[0].total,coWinners:top.map(item=>item.person)}
     })
     return result
   }, [categories, participants, adminVotes])
@@ -367,11 +354,11 @@ export default function App() {
     const records: CertificateRecord[] = []
     categories.filter(category => !category.is_manual && (category.group_type === 'adult' || category.group_type === 'child')).forEach(category => {
       const winner = ceremonyWinners[category.id]
-      if (winner) records.push({ id:'principal-'+category.id, kind:'Premio principal', title:category.name, description:category.description, person:winner.person })
+      if (winner) (winner.coWinners || [winner.person]).forEach(person => records.push({ id:'principal-'+category.id+'-'+person.id, kind:'Premio principal', title:category.name, description:category.description, person }))
     })
     categories.filter(category => !category.is_manual && category.group_type === 'mixed').forEach(category => {
       const winner = ceremonyWinners[category.id]
-      if (winner) records.push({ id:'honorifica-'+category.id, kind:'Mención honorífica', title:category.name, description:category.description, person:winner.person })
+      if (winner) (winner.coWinners || [winner.person]).forEach(person => records.push({ id:'honorifica-'+category.id+'-'+person.id, kind:'Mención honorífica', title:category.name, description:category.description, person }))
     })
     categories.filter(category => category.is_manual).forEach(category => {
       const winner = ceremonyWinners[category.id]
@@ -1030,8 +1017,8 @@ export default function App() {
             const winner=ceremonyWinners[cat.id]
             return <div className="admin-result-card" key={cat.id}>
               <span className="result-type">{cat.is_manual?'PREMIO MANUAL · SIN VOTACIÓN':cat.group_type==='adult'?'ADULTOS':cat.group_type==='child'?'NIÑOS':'MENCIONES HONORÍFICAS'}</span><h3>{cat.name}</h3>
-              {winner ? <div className="admin-assigned-winner"><Trophy size={17}/><span><small>{cat.is_manual?'GANADOR/A ELEGIDO/A POR ADMINISTRACIÓN':'GANADOR/A ASIGNADO/A'}</small><b>{winner.person.name}</b></span><strong>{cat.is_manual?'Premio manual':winner.total+' votos'}</strong></div> : <p className="admin-no-winner">Aún no hay ganador asignado con votos.</p>}
-              {tally.length===0 ? <p>Aún no hay votos.</p> : tally.map((item,index)=><div className={winner?.person.id===item.person.id?'result-row result-row-winner':'result-row'} key={item.person.id}><div className="result-label">{item.person.photo_url ? <img className="result-avatar" src={item.person.photo_url} alt={item.person.name}/> : <span className="result-avatar initials">{item.person.name.slice(0,1)}</span>}<span>{index+1}. {item.person.name}</span><b>{item.total}</b></div><div className="result-track"><span style={{width:`${max?item.total/max*100:0}%`}}/></div></div>)}
+              {winner ? <div className="admin-assigned-winner"><Trophy size={17}/><span><small>{cat.is_manual?'GANADOR/A ELEGIDO/A POR ADMINISTRACIÓN':'GANADOR/A ASIGNADO/A'}</small><b>{(winner.coWinners || [winner.person]).map(person=>person.name).join(' · ')}</b></span><strong>{cat.is_manual?'Premio manual':winner.total+' votos'+((winner.coWinners?.length||1)>1?' · EMPATE':'')}</strong></div> : <p className="admin-no-winner">Aún no hay ganador asignado con votos.</p>}
+              {tally.length===0 ? <p>Aún no hay votos.</p> : tally.map((item,index)=><div className={(winner?.coWinners||[winner?.person].filter(Boolean)).some(person=>person.id===item.person.id)?'result-row result-row-winner':'result-row'} key={item.person.id}><div className="result-label">{item.person.photo_url ? <img className="result-avatar" src={item.person.photo_url} alt={item.person.name}/> : <span className="result-avatar initials">{item.person.name.slice(0,1)}</span>}<span>{index+1}. {item.person.name}</span><b>{item.total}</b></div><div className="result-track"><span style={{width:`${max?item.total/max*100:0}%`}}/></div></div>)}
             </div>
           })}
         </div>}
@@ -1164,9 +1151,9 @@ export default function App() {
               const winner = cat ? ceremonyWinners[cat.id] : null
               return <div className="envelope-stage" key={cat?.id || presentationIndex}>
                 <span className="winner-category">{cat?.name || 'Premio especial'}</span>
-                {!envelopeOpen ? <button className="gold-envelope" onClick={()=>{playCeremonySound('open');setEnvelopeOpen(true)}} aria-label="Abrir sobre del premio"><span className="envelope-seal">✦</span><b>ABRIR SOBRE</b><small>THE PIÑAS ACADEMY</small></button> : winner ? <div className="winner-reveal"><span className="winner-category">Y EL PREMIO ES PARA…</span>{winner.person.photo_url ? <img src={winner.person.photo_url} alt={winner.person.name}/> : <span className="winner-placeholder">{winner.person.name.slice(0,1)}</span>}<h2>{winner.person.name}</h2></div> : <div className="winner-reveal"><h2>Sin votos todavía</h2><p>Esta categoría no recibió nominaciones.</p></div>}
+                {!envelopeOpen ? <button className="gold-envelope" onClick={()=>{playCeremonySound('open');setEnvelopeOpen(true)}} aria-label="Abrir sobre del premio"><span className="envelope-seal">✦</span><b>ABRIR SOBRE</b><small>THE PIÑAS ACADEMY</small></button> : winner ? <div className="winner-reveal"><span className="winner-category">Y EL PREMIO ES PARA…</span><div className="co-winner-reveal">{(winner.coWinners||[winner.person]).map(person=><div key={person.id}>{person.photo_url?<img src={person.photo_url} alt={person.name}/>:<span className="winner-placeholder">{person.name.slice(0,1)}</span>}<h2>{person.name}</h2></div>)}</div></div> : <div className="winner-reveal"><h2>Sin votos todavía</h2><p>Esta categoría no recibió nominaciones.</p></div>}
               </div>
-            })() : <div className="grand-finale"><div className="confetti-burst">{Array.from({length:42},(_,i)=><i key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i%10)*.12}s`}}/>)}</div><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h2>¡Y estos son<br/><em>nuestros ganadores!</em></h2><div className="final-winners">{categories.map(cat=>{const winner=ceremonyWinners[cat.id];return winner?<div className="final-winner" key={cat.id}>{winner.person.photo_url?<img src={winner.person.photo_url} alt=""/>:<span className="final-initial">{winner.person.name.slice(0,1)}</span>}<div><small>{cat.name}</small><b>{winner.person.name}</b></div></div>:null})}</div><p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div>}
+            })() : <div className="grand-finale"><div className="confetti-burst">{Array.from({length:42},(_,i)=><i key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i%10)*.12}s`}}/>)}</div><p className="eyebrow">THE PIÑAS FAMILY AWARDS · 2026</p><h2>¡Y estos son<br/><em>nuestros ganadores!</em></h2><div className="final-winners">{categories.map(cat=>{const winner=ceremonyWinners[cat.id];return winner?<div className="final-winner" key={cat.id}><div className="final-winner-people">{(winner.coWinners||[winner.person]).map(person=><span key={person.id}>{person.photo_url?<img src={person.photo_url} alt=""/>:<i className="final-initial">{person.name.slice(0,1)}</i>}<b>{person.name}</b></span>)}</div><div><small>{cat.name}</small></div></div>:null})}</div><p className="final-thanks">Una familia. Muchas personalidades. Cero humildad.</p></div>}
             <div className="winner-controls">
               <p className="privacy-note">La gala ahora se controla manualmente: tú decides cuándo revelar cada premio.</p>
               <button className="primary-button" onClick={()=>{setAutoPlayCeremony(false);setPresentationIndex(0);setEnvelopeOpen(false);setWinnerPhotoFlipped(false);setCeremonyFullscreen(true);startCeremonyMusic();playCeremonySound('start');if(document.documentElement.requestFullscreen){void document.documentElement.requestFullscreen().catch(()=>{})}}}>
@@ -1228,6 +1215,7 @@ export default function App() {
         const cat = item.category
         const winner = ceremonyWinners[cat.id]
         const person = winner?.person
+        const coWinners = winner?.coWinners || (person ? [person] : [])
         const firstPhoto = person?.selfie_photo_url
         const secondPhoto = person?.photo_url
         const shownPhoto = winnerPhotoFlipped && secondPhoto ? secondPhoto : firstPhoto || secondPhoto
@@ -1246,12 +1234,12 @@ export default function App() {
             <div className="award-winner-photo">
               {shownPhoto ? <img src={shownPhoto} alt={person?.name || 'Ganador'}/> : <span className="award-winner-initial">{person?.name.slice(0,1)}</span>}
             </div>
-            <h2>{person?.name}</h2>
+            <h2>{coWinners.map(item=>item.name).join(' · ')}</h2>
           </div> : <div className="award-winner-stage"><div className="award-confetti-burst" aria-hidden="true">{Array.from({length:72},(_,i)=><i key={i} style={{left:String((i*37)%100)+'%',top:String((i*17)%28)+'%',animationDelay:String((i%14)*.035)+'s'}}/>)}</div><p>ESTA CATEGORÍA</p><h2>No recibió votos</h2></div>}
         </div>
       })() : <div className="award-grand-finale">
         <p className="award-cinema-kicker">THE PIÑAS FAMILY AWARDS · 2026</p><h1>¡Una familia de estrellas!</h1>
-        <div className="award-finale-grid">{ceremonyFlow.filter((step):step is {type:'category';category:Category}=>step.type==='category').map(({category})=>{const w=ceremonyWinners[category.id];return w?<div key={category.id}><small>{category.name}</small><b>{w.person.name}</b></div>:null})}</div>
+        <div className="award-finale-grid">{ceremonyFlow.filter((step):step is {type:'category';category:Category}=>step.type==='category').map(({category})=>{const w=ceremonyWinners[category.id];return w?<div key={category.id}><small>{category.name}</small><b>{(w.coWinners||[w.person]).map(person=>person.name).join(' · ')}</b></div>:null})}</div>
         <p>Una familia. Muchas personalidades. Cero humildad.</p>
       </div>}
       <footer className="award-cinema-controls">
