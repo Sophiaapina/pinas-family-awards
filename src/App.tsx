@@ -63,7 +63,6 @@ export default function App() {
   const [adminError, setAdminError] = useState('')
   const [adminVotes, setAdminVotes] = useState<AdminVote[]>([])
   const [adminTab, setAdminTab] = useState<AdminTab>('resumen')
-  const [distinctionOverrides, setDistinctionOverrides] = useState<Record<string,string>>(() => { try { return JSON.parse(localStorage.getItem('pinas-awards-distinction-winners') || '{}') as Record<string,string> } catch { return {} } })
   const [nameDrafts, setNameDrafts] = useState<Record<string,string>>({})
   const [nameSaveBusy, setNameSaveBusy] = useState<string | null>(null)
   const [certificateBusy, setCertificateBusy] = useState(false)
@@ -297,90 +296,99 @@ export default function App() {
 
   const extraordinaryDistinctions = useMemo<Distinction[]>(() => {
     const principal = categories.filter(category => !category.is_manual && (category.group_type === 'adult' || category.group_type === 'child'))
+    const voteTotal = (categoryId: string, participantId: string) =>
+      adminVotes.find(vote => vote.category_id === categoryId && vote.candidate_id === participantId)?.total || 0
+
     const stats = participants.map(person => {
-      const entries = principal.map(category => ({
+      const sameGroup = participants.filter(candidate => candidate.age_group === person.age_group)
+      const entries = principal.filter(category => category.group_type === person.age_group).map(category => ({
         categoryId: category.id,
-        total: adminVotes.find(vote => vote.category_id === category.id && vote.candidate_id === person.id)?.total || 0,
-        leader: Math.max(0, ...participants.filter(candidate => candidate.age_group === person.age_group).map(candidate =>
-          adminVotes.find(vote => vote.category_id === category.id && vote.candidate_id === candidate.id)?.total || 0
-        ))
+        total: voteTotal(category.id, person.id)
       }))
       const mentioned = entries.filter(entry => entry.total > 0)
       const rankedEntries = mentioned.map(entry => {
-        const values = participants.filter(candidate => candidate.age_group === person.age_group).map(candidate =>
-          adminVotes.find(vote => vote.category_id === entry.categoryId && vote.candidate_id === candidate.id)?.total || 0
-        ).sort((a,b) => b-a)
-        return { ...entry, rank: values.indexOf(entry.total) + 1 }
+        const values = sameGroup.map(candidate => voteTotal(entry.categoryId, candidate.id))
+        const rank = 1 + values.filter(value => value > entry.total).length
+        const positiveValues = values.filter(value => value > 0)
+        const isLast = positiveValues.length > 0 && entry.total === Math.min(...positiveValues)
+        return { ...entry, rank, isLast }
       })
       const ranks = rankedEntries.map(entry => entry.rank)
       const totalVotes = entries.reduce((sum, entry) => sum + entry.total, 0)
       const peakVotes = Math.max(0, ...entries.map(entry => entry.total))
+      const otherVotes = mentioned.filter(entry => entry.total < peakVotes).map(entry => entry.total)
+      const surpriseScore = mentioned.length >= 2 && otherVotes.length
+        ? peakVotes - otherVotes.reduce((sum, value) => sum + value, 0) / otherVotes.length
+        : 0
       return {
         person, totalVotes, categoryCount: mentioned.length,
         firstPlaces: ranks.filter(rank => rank === 1).length,
         secondPlaces: ranks.filter(rank => rank === 2).length,
         topThree: ranks.filter(rank => rank <= 3).length,
-        twoPlus: mentioned.filter(entry => entry.total >= 2).length,
-        peakVotes,
-        strongMentions: mentioned.filter(entry => entry.leader > 0 && entry.total / entry.leader >= .5).length,
-        outsideTopThree: rankedEntries.filter(entry => entry.rank >= 4).length
+        singleVoteCategories: mentioned.filter(entry => entry.total === 1).length,
+        lastPlaces: rankedEntries.filter(entry => entry.isLast).length,
+        surpriseScore
       }
     })
-    // Indicadores distintos para que las diez menciones no midan lo mismo.
-    // Se permite repetir, pero se favorece a otras personas con resultados cercanos.
-    const extraWinCounts = new Map<string,number>()
-    const max = (metric: (item: typeof stats[number]) => number) => Math.max(0,...stats.map(metric))
-    const varied = (metric: (item: typeof stats[number]) => number) => {
-      const target=max(metric)
-      if(target<=0)return [] as string[]
-      const leaders=stats.filter(item=>metric(item)===target)
-      let selected=leaders
-      if(leaders.length===1 && (extraWinCounts.get(leaders[0].person.id)||0)>=2){
-        const alternatives=stats.filter(item=>item.person.id!==leaders[0].person.id && metric(item)>0 && metric(item)>=target*.65)
-        if(alternatives.length){
-          const fewest=Math.min(...alternatives.map(item=>extraWinCounts.get(item.person.id)||0))
-          const lessRepeated=alternatives.filter(item=>(extraWinCounts.get(item.person.id)||0)===fewest)
-          const nextBest=Math.max(...lessRepeated.map(metric))
-          selected=lessRepeated.filter(item=>metric(item)===nextBest)
-        }
-      }
-      selected.forEach(item=>extraWinCounts.set(item.person.id,(extraWinCounts.get(item.person.id)||0)+1))
-      return selected.map(item=>item.person.id)
+
+    const maxWinners = (metric: (item: typeof stats[number]) => number, eligible = stats) => {
+      if (!eligible.length) return { ids: [] as string[], score: 0 }
+      const score = Math.max(0, ...eligible.map(metric))
+      if (score <= 0) return { ids: [] as string[], score: 0 }
+      return { ids: eligible.filter(item => metric(item) === score).map(item => item.person.id), score }
     }
-    const scoreFor = (ids: string[], metric: (item: typeof stats[number]) => number) =>
-      Math.max(0,...stats.filter(item=>ids.includes(item.person.id)).map(metric))
-    const mostMentioned=varied(item=>item.totalVotes)
-    const omnipresent=varied(item=>item.categoryCount)
-    const favorite=varied(item=>item.firstPlaces)
-    const consented=varied(item=>item.strongMentions)
-    const surprise=varied(item=>item.peakVotes)
-    const allRounder=varied(item=>item.topThree)
-    const almost=varied(item=>item.secondPlaces)
-    const constant=varied(item=>item.twoPlus)
-    const different=varied(item=>item.outsideTopThree)
-    // El Misterio premia el extremo contrario: menos votos totales, pero al menos uno.
-    const eligibleMystery=stats.filter(item=>item.totalVotes>0)
-    const fewestMentions=eligibleMystery.length?Math.min(...eligibleMystery.map(item=>item.totalVotes)):0
-    const mystery=eligibleMystery.filter(item=>item.totalVotes===fewestMentions).map(item=>item.person.id)
+    const minPositiveWinners = (eligible: typeof stats) => {
+      if (!eligible.length) return { ids: [] as string[], score: 0 }
+      const score = Math.min(...eligible.map(item => item.totalVotes))
+      return { ids: eligible.filter(item => item.totalVotes === score).map(item => item.person.id), score }
+    }
+    const result = (id: string, title: string, description: string, metricLabel: string, selected: { ids: string[]; score: number }): Distinction => ({
+      id, title, description, metricLabel, winnerIds: selected.ids, score: selected.score
+    })
+
+    const mentionedPeople = stats.filter(item => item.totalVotes > 0)
+    const noMainWins = mentionedPeople.filter(item => item.firstPlaces === 0)
+    const oneCategoryOnly = mentionedPeople.filter(item => item.categoryCount === 1)
+    const noPodium = mentionedPeople.filter(item => item.firstPlaces === 0 && item.secondPlaces === 0)
+
     return [
-      { id:'mas-mencionado', title:'El Más Mencionado', description:'Quien acumuló más votos sumando todos los premios principales.', metricLabel:'Votos totales', winnerIds:mostMentioned, score:scoreFor(mostMentioned,item=>item.totalVotes) },
-      { id:'omnipresente', title:'El Omnipresente', description:'Quien recibió al menos un voto en más categorías diferentes.', metricLabel:'Categorías con votos', winnerIds:omnipresent, score:scoreFor(omnipresent,item=>item.categoryCount) },
-      { id:'favorito', title:'El Favorito de la Familia', description:'Quien quedó en primer lugar en más categorías. Los empates también cuentan.', metricLabel:'Primeros lugares', winnerIds:favorite, score:scoreFor(favorite,item=>item.firstPlaces) },
-      { id:'consentido', title:'El Consentido de Todos', description:'Quien recibió al menos la mitad de los votos del líder en más categorías.', metricLabel:'Menciones fuertes', winnerIds:consented, score:scoreFor(consented,item=>item.strongMentions) },
-      { id:'sorpresa', title:'La Sorpresa del Año', description:'Quien alcanzó su mayor cantidad de votos dentro de una sola categoría.', metricLabel:'Mayor cantidad en una categoría', winnerIds:surprise, score:scoreFor(surprise,item=>item.peakVotes) },
-      { id:'todoterreno', title:'El Todoterreno', description:'Quien apareció entre los tres primeros lugares en más categorías.', metricLabel:'Apariciones en top 3', winnerIds:allRounder, score:scoreFor(allRounder,item=>item.topThree) },
-      { id:'casi-casi', title:'El Casi Casi', description:'Quien acumuló más segundos lugares.', metricLabel:'Segundos lugares', winnerIds:almost, score:scoreFor(almost,item=>item.secondPlaces) },
-      { id:'constante', title:'El Más Constante', description:'Quien recibió dos votos o más en más categorías.', metricLabel:'Categorías con 2+ votos', winnerIds:constant, score:scoreFor(constant,item=>item.twoPlus) },
-      { id:'diferente', title:'El Más Diferente', description:'Quien recibió votos en más categorías sin quedar entre los tres primeros: menciones inesperadas.', metricLabel:'Menciones fuera del top 3', winnerIds:different, score:scoreFor(different,item=>item.outsideTopThree) },
-      { id:'misterio', title:'El Misterio Familiar', description:'Quien recibió menos votos en total entre las personas que sí tuvieron al menos una mención.', metricLabel:'Menos votos totales', winnerIds:mystery, score:fewestMentions }
+      result('mas-mencionado', 'El Más Mencionado',
+        'Quien acumuló más votos sumando todos los premios principales.',
+        'Votos totales', maxWinners(item => item.totalVotes, mentionedPeople)),
+      result('favorito', 'El Favorito de la Familia',
+        'Quien obtuvo más primeros lugares en las categorías principales.',
+        'Primeros lugares', maxWinners(item => item.firstPlaces, mentionedPeople)),
+      result('casi-casi', 'El Casi Casi',
+        'Quien acumuló más segundos lugares en las categorías principales.',
+        'Segundos lugares', maxWinners(item => item.secondPlaces, mentionedPeople)),
+      result('gran-sorpresa', 'La Gran Sorpresa',
+        'Quien tuvo una votación especialmente alta en una categoría comparada con sus demás menciones.',
+        'Diferencia entre su mejor categoría y las demás', maxWinners(item => item.surpriseScore, mentionedPeople)),
+      result('todoterreno', 'El Todoterreno',
+        'Quien apareció entre los tres primeros lugares en más categorías.',
+        'Apariciones en top 3', maxWinners(item => item.topThree, mentionedPeople)),
+      result('fantasma', 'El Fantasma de las Votaciones',
+        'Quien recibió menos votos en total, contando únicamente a quienes recibieron al menos uno.',
+        'Menos votos totales', minPositiveWinners(mentionedPeople)),
+      result('cero-a-la-izquierda', 'El Cero a la Izquierda',
+        'Quien recibió votos, pero no obtuvo ningún primer lugar en las categorías principales.',
+        'Más votos entre quienes no ganaron categorías', maxWinners(item => item.totalVotes, noMainWins)),
+      result('una-sola-mencion', 'El De Una Sola Mención',
+        'Quien recibió votos en exactamente una categoría principal y en ninguna otra.',
+        'Votos en su única categoría', maxWinners(item => item.totalVotes, oneCategoryOnly)),
+      result('ultimo-pero-nunca-menos', 'El Último Pero Nunca Menos',
+        'Quien quedó en el último lugar entre las personas que sí recibieron votos en más categorías.',
+        'Últimos lugares', maxWinners(item => item.lastPlaces, mentionedPeople)),
+      result('voto-perdido', 'El Voto Perdido',
+        'Quien acumuló más menciones de exactamente un voto, sin quedar en primero o segundo lugar.',
+        'Categorías con exactamente un voto y sin podios', maxWinners(item => item.singleVoteCategories, noPodium))
     ]
   }, [categories, participants, adminVotes])
 
-  const resolvedDistinctions = useMemo(() => extraordinaryDistinctions.map(item => {
-    const overrideId = distinctionOverrides[item.id]
-    const winnerIds = overrideId ? [overrideId] : item.winnerIds
-    return { ...item, winnerIds, winners: winnerIds.map(id => participants.find(person => person.id === id)).filter((person): person is Participant => !!person) }
-  }), [extraordinaryDistinctions, distinctionOverrides, participants])
+  const resolvedDistinctions = useMemo(() => extraordinaryDistinctions.map(item => ({
+    ...item,
+    winners: item.winnerIds.map(id => participants.find(person => person.id === id)).filter((person): person is Participant => !!person)
+  })), [extraordinaryDistinctions, participants])
 
   const certificateRecords = useMemo<CertificateRecord[]>(() => {
     const records: CertificateRecord[] = []
@@ -402,9 +410,7 @@ export default function App() {
     return records
   }, [categories, ceremonyWinners, resolvedDistinctions])
 
-  useEffect(() => {
-    try { localStorage.setItem('pinas-awards-distinction-winners', JSON.stringify(distinctionOverrides)) } catch { /* El navegador puede bloquear el almacenamiento local. */ }
-  }, [distinctionOverrides])
+
 
   const ceremonyFlow = useMemo(() => {
     const ordered = [...categories].sort((a,b)=>a.sort_order-b.sort_order)
@@ -1069,15 +1075,8 @@ export default function App() {
           </div>
           {certificateMessage&&<div className="notice">{certificateMessage}</div>}
           <div className="distinction-override-list">
-            <h3>Ajustes de menciones extraordinarias</h3>
-            <p className="privacy-note">Si quieres corregir un ganador extraordinario, puedes elegirlo aquí. El certificado se actualiza con el nombre seleccionado.</p>
-            {resolvedDistinctions.map((item,index)=><div className="distinction-override-row" key={item.id}>
-              <span><small>DISTINCIÓN {index+1}</small><b>{item.title}</b></span>
-              <select className="admin-input" value={distinctionOverrides[item.id]||''} onChange={event=>setDistinctionOverrides(current=>{const next={...current};if(event.target.value)next[item.id]=event.target.value;else delete next[item.id];return next})}>
-                <option value="">Automático · según los votos</option>
-                {participants.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
-              </select>
-            </div>)}
+            <h3>Cómo se calculan las distinciones</h3>
+            <p className="privacy-note">Las diez distinciones se calculan automáticamente con los votos actuales. No se asignan ganadores manualmente; los empates se conservan y todas las personas empatadas aparecen en la ceremonia y reciben certificado.</p>
           </div>
           <div className="distinctions-print-area">
             <div className="distinctions-print-heading"><p>THE PIÑAS FAMILY AWARDS · 2026</p><h2>Certificados oficiales</h2><span>Un certificado individual por cada ganador.</span></div>
