@@ -11,11 +11,11 @@ type AdminTab = 'resumen' | 'resultados' | 'distinciones' | 'participantes' | 'p
 type Distinction = { id: string; title: string; description: string; metricLabel: string; winnerIds: string[]; score: number }
 type CertificateRecord = { id: string; kind: 'Premio principal' | 'Mención honorífica' | 'Mención extraordinaria'; title: string; description: string; person: Participant }
 
-const familyOrder = ['Vega', 'Frías', 'Hach', 'Piña 1', 'Ibarra', 'Piña 2', 'Extras']
+const familyOrder = ['Vega', 'Frías', 'Hach', 'Piña 1', 'Ibarra', 'Piña 2', 'Piña 3', 'Extras']
 const familyNames: Record<string,string> = {
   'Vega':'Familia Vega','Frías':'Familia Frías','Hach':'Familia Hach',
   'Piña 1':'Familia Piña · Grupo 1','Ibarra':'Familia Ibarra','Piña 2':'Familia Piña · Grupo 2',
-  'Extras':'Familia Extras'
+  'Piña 3':'Familia Piña · Grupo 3','Extras':'Familia Extras'
 }
 
 function shuffleFamilyPhotos(photos: FamilyMemoryPhoto[]) {
