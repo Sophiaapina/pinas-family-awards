@@ -395,7 +395,7 @@ export default function App() {
         'Más votos entre adultos sin primeros lugares', maxWinners(item => item.totalVotes, noMainWins)),
       result('una-sola-mencion', 'El De Una Sola Mención',
         'Quien recibió votos en exactamente una categoría principal y en ninguna otra.',
-        'Menos categorías con menciones (si nadie tuvo exactamente una)', maxWinners(item => item.categoryCount === 1 ? item.totalVotes : -1, singleMentionFallback)),
+        'Votos recibidos entre quienes tuvieron menos categorías con menciones', maxWinners(item => item.totalVotes, singleMentionFallback)),
       result('ultimo-pero-nunca-menos', 'El Último Pero Nunca Menos',
         'Quien quedó en el último lugar entre las personas que sí recibieron votos en más categorías.',
         'Últimos lugares (solo adultos)', maxWinners(item => item.lastPlaces, adultMentioned)),
