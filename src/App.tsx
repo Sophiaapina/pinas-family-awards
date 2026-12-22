@@ -331,16 +331,31 @@ export default function App() {
       }
     })
 
+    // Se calcula por separado para adultos y niños: tienen distinta cantidad de categorías.
     const maxWinners = (metric: (item: typeof stats[number]) => number, eligible = stats) => {
-      if (!eligible.length) return { ids: [] as string[], score: 0 }
-      const score = Math.max(0, ...eligible.map(metric))
-      if (score <= 0) return { ids: [] as string[], score: 0 }
-      return { ids: eligible.filter(item => metric(item) === score).map(item => item.person.id), score }
+      const selected: string[] = []
+      let overallScore = 0
+      for (const ageGroup of ['adult', 'child'] as const) {
+        const group = eligible.filter(item => item.person.age_group === ageGroup)
+        if (!group.length) continue
+        const score = Math.max(0, ...group.map(metric))
+        if (score <= 0) continue
+        overallScore = Math.max(overallScore, score)
+        selected.push(...group.filter(item => metric(item) === score).map(item => item.person.id))
+      }
+      return { ids: selected, score: overallScore }
     }
     const minPositiveWinners = (eligible: typeof stats) => {
-      if (!eligible.length) return { ids: [] as string[], score: 0 }
-      const score = Math.min(...eligible.map(item => item.totalVotes))
-      return { ids: eligible.filter(item => item.totalVotes === score).map(item => item.person.id), score }
+      const selected: string[] = []
+      let overallScore = 0
+      for (const ageGroup of ['adult', 'child'] as const) {
+        const group = eligible.filter(item => item.person.age_group === ageGroup && item.totalVotes > 0)
+        if (!group.length) continue
+        const score = Math.min(...group.map(item => item.totalVotes))
+        overallScore = overallScore === 0 ? score : Math.min(overallScore, score)
+        selected.push(...group.filter(item => item.totalVotes === score).map(item => item.person.id))
+      }
+      return { ids: selected, score: overallScore }
     }
     const result = (id: string, title: string, description: string, metricLabel: string, selected: { ids: string[]; score: number }): Distinction => ({
       id, title, description, metricLabel, winnerIds: selected.ids, score: selected.score
