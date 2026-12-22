@@ -362,9 +362,14 @@ export default function App() {
     })
 
     const mentionedPeople = stats.filter(item => item.totalVotes > 0)
-    const noMainWins = mentionedPeople.filter(item => item.firstPlaces === 0)
-    const oneCategoryOnly = mentionedPeople.filter(item => item.categoryCount === 1)
-    const noPodium = mentionedPeople.filter(item => item.firstPlaces === 0 && item.secondPlaces === 0)
+    const adultMentioned = mentionedPeople.filter(item => item.person.age_group === 'adult')
+    const noMainWins = adultMentioned.filter(item => item.firstPlaces === 0)
+    const oneCategoryOnly = adultMentioned.filter(item => item.categoryCount === 1)
+    const leastCategories = adultMentioned.length
+      ? adultMentioned.filter(item => item.categoryCount === Math.min(...adultMentioned.map(person => person.categoryCount)))
+      : []
+    const noPodium = adultMentioned.filter(item => item.firstPlaces === 0 && item.secondPlaces === 0)
+    const singleMentionFallback = oneCategoryOnly.length ? oneCategoryOnly : leastCategories
 
     return [
       result('mas-mencionado', 'El Más Mencionado',
@@ -384,19 +389,19 @@ export default function App() {
         'Apariciones en top 3', maxWinners(item => item.topThree, mentionedPeople)),
       result('fantasma', 'El Fantasma de las Votaciones',
         'Quien recibió menos votos en total, contando únicamente a quienes recibieron al menos uno.',
-        'Menos votos totales', minPositiveWinners(mentionedPeople)),
+        'Menos votos totales (solo adultos)', minPositiveWinners(adultMentioned)),
       result('cero-a-la-izquierda', 'El Cero a la Izquierda',
         'Quien recibió votos, pero no obtuvo ningún primer lugar en las categorías principales.',
-        'Más votos entre quienes no ganaron categorías', maxWinners(item => item.totalVotes, noMainWins)),
+        'Más votos entre adultos sin primeros lugares', maxWinners(item => item.totalVotes, noMainWins)),
       result('una-sola-mencion', 'El De Una Sola Mención',
         'Quien recibió votos en exactamente una categoría principal y en ninguna otra.',
-        'Votos en su única categoría', maxWinners(item => item.totalVotes, oneCategoryOnly)),
+        'Menos categorías con menciones (si nadie tuvo exactamente una)', maxWinners(item => item.categoryCount === 1 ? item.totalVotes : -1, singleMentionFallback)),
       result('ultimo-pero-nunca-menos', 'El Último Pero Nunca Menos',
         'Quien quedó en el último lugar entre las personas que sí recibieron votos en más categorías.',
-        'Últimos lugares', maxWinners(item => item.lastPlaces, mentionedPeople)),
+        'Últimos lugares (solo adultos)', maxWinners(item => item.lastPlaces, adultMentioned)),
       result('voto-perdido', 'El Voto Perdido',
         'Quien acumuló más menciones de exactamente un voto, sin quedar en primero o segundo lugar.',
-        'Categorías con exactamente un voto y sin podios', maxWinners(item => item.singleVoteCategories, noPodium))
+        'Categorías con exactamente un voto y sin podios (solo adultos)', maxWinners(item => item.singleVoteCategories, noPodium))
     ]
   }, [categories, participants, adminVotes])
 
