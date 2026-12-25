@@ -736,3 +736,15 @@
 .award-winner-photos-tied .award-winner-photo{width:clamp(145px,25vh,285px);height:clamp(145px,25vh,285px)}
 .award-winner-photos-tied .award-winner-person h2{font-size:clamp(25px,4.5vw,48px)}
 @media(max-width:600px){.award-winner-photos{gap:10px}.award-winner-person{max-width:46%}.award-winner-photos-tied .award-winner-photo{width:min(38vw,170px);height:min(38vw,170px)}.award-winner-photos-tied .award-winner-person h2{font-size:clamp(18px,5vw,27px)}}
+
+
+/* FIX: los recuerdos flotantes y las capas visuales no deben bloquear los botones */
+.award-category-with-memories{position:relative;isolation:isolate}
+.award-floating-memories{pointer-events:none!important;z-index:0!important}
+.award-category-with-memories>.award-cinema-kicker,
+.award-category-with-memories>.award-cinema-rule,
+.award-category-with-memories>.award-cinema-category,
+.award-category-with-memories>.award-category-description{position:relative;z-index:2}
+.award-nominees-stage,.award-suspense{position:relative;z-index:5;pointer-events:auto}
+.award-nominees-next,.award-envelope,.award-open-envelope-action{position:relative;z-index:6;pointer-events:auto;touch-action:manipulation}
+.award-open-envelope-action{min-height:48px}
