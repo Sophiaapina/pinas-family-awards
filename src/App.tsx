@@ -1326,7 +1326,8 @@ export default function App() {
             <button className="award-nominees-next" onClick={()=>{setNomineesShown(true);playCeremonySound('open')}}>Ver el sobre número 1 →</button>
           </div> : !envelopeOpen ? <div className="award-suspense">
             <p>Y EL PREMIO ES PARA…</p><h2>¿Quién será la estrella?</h2>
-            <button className="award-envelope" onClick={()=>{setEnvelopeOpen(true);setWinnerPhotoFlipped(false);playCeremonySound('reveal')}} aria-label="Abrir sobre número 1"><span className="award-envelope-seal">✦</span><b>SOBRE NÚMERO 1</b><small>THE PIÑAS AWARDS</small><strong>1</strong></button>
+            <button type="button" className="award-envelope" onClick={()=>{setEnvelopeOpen(true);setWinnerPhotoFlipped(false);playCeremonySound('reveal')}} aria-label="Abrir sobre número 1"><span className="award-envelope-seal">✦</span><b>SOBRE NÚMERO 1</b><small>THE PIÑAS AWARDS</small><strong>1</strong></button>
+            <button type="button" className="award-open-envelope-action" onClick={()=>{setEnvelopeOpen(true);setWinnerPhotoFlipped(false);playCeremonySound('reveal')}}>ABRIR EL SOBRE Y REVELAR GANADOR →</button>
           </div> : winner ? <div className="award-winner-stage">
             <div className="award-confetti-burst" aria-hidden="true">{Array.from({length:72},(_,i)=><i key={i} style={{left:String((i*37)%100)+'%',top:String((i*17)%28)+'%',animationDelay:String((i%14)*.035)+'s'}}/>)}</div>
             <p className="award-winner-intro">EL PREMIO ES PARA</p>
