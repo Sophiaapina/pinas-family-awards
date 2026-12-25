@@ -382,6 +382,9 @@
 .award-nominees-empty{color:#c8b58e}
 .award-nominees-next{margin-top:clamp(24px,5vh,48px);padding:16px 27px;border:1px solid #e2c77e;border-radius:3px;background:linear-gradient(120deg,#9a7132,#e5ca88,#98702f);color:#120e08;font-size:12px;font-weight:900;letter-spacing:2px;cursor:pointer;box-shadow:0 0 40px rgba(216,182,106,.18);transition:transform .25s,box-shadow .25s}
 .award-nominees-next:hover{transform:translateY(-3px);box-shadow:0 0 60px rgba(216,182,106,.35)}
+.award-open-envelope-action{position:relative;z-index:10;display:block;margin:16px auto 0;padding:15px 24px;border:1px solid #e2c77e;border-radius:4px;background:#24190d;color:#f4dfa7;font-size:11px;font-weight:900;letter-spacing:2px;cursor:pointer;pointer-events:auto}
+.award-open-envelope-action:hover{background:#493116;box-shadow:0 0 28px rgba(216,182,106,.2)}
+.award-envelope{z-index:2;pointer-events:auto;isolation:isolate}
 .award-envelope strong{display:block;margin-top:9px;font:700 30px 'Playfair Display',Georgia,serif}
 @media(max-width:600px){.award-nominees-grid{gap:18px}.award-nominee-card{width:calc(33.333% - 14px);min-width:95px}.award-nominee-photo{width:min(100%,135px);height:auto;aspect-ratio:1}.award-nominee-card h3{font-size:15px}.award-nominees-kicker{letter-spacing:3px}}
 .award-suspense{display:flex;flex-direction:column;align-items:center;margin-top:clamp(25px,7vh,75px);animation:awardFadeIn 1.2s both}
